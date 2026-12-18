@@ -5,7 +5,7 @@
 
 	let email = $state('');
 	let copiedField = $state('');
-	let statusText = $state('submit ->');
+	let statusText = $state('submit');
 	let feedback = $state('');
 
 	// Assemble placeholder address at runtime so static HTML omits a plain mailto string
@@ -28,7 +28,7 @@
 		statusText = 'form not wired yet';
 		feedback = 'connect this form to your preferred endpoint when ready.';
 		setTimeout(() => {
-			statusText = 'submit ->';
+			statusText = 'submit';
 		}, 2400);
 	}
 </script>
@@ -41,7 +41,7 @@
 		<div class="info-row">
 			<Icon name="mail" size="1.05em" />
 			<span>email</span>
-			<span class="muted" aria-hidden="true">-&gt;</span>
+			<span class="muted row-arrow" aria-hidden="true"><Glyph glyph="->" /></span>
 			<a class="ext-link" href={email ? `mailto:${email}` : undefined}>
 				<span>{email || 'loading...'}</span>
 				<Glyph glyph="/>" />
@@ -59,7 +59,7 @@
 		<div class="info-row">
 			<Icon name="terminal" size="1.05em" />
 			<span>discord</span>
-			<span class="muted" aria-hidden="true">-&gt;</span>
+			<span class="muted row-arrow" aria-hidden="true"><Glyph glyph="->" /></span>
 			<span>{siteConfig.discordHandle}</span>
 			<button
 				class="copy-btn"
@@ -88,7 +88,9 @@
 			aria-label="your message"
 			required
 		></textarea>
-		<button type="submit">{statusText}</button>
+		<button type="submit">
+			<span>{statusText}</span>{#if statusText === 'submit'}<Glyph glyph="->" />{/if}
+		</button>
 	</form>
 
 	{#if feedback}
@@ -175,7 +177,16 @@
 
 	button[type='submit'] {
 		font-family: var(--font-mono);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.45em;
 		cursor: pointer;
+	}
+
+	.row-arrow {
+		display: inline-flex;
+		align-items: center;
 	}
 
 	button[type='submit']:hover {

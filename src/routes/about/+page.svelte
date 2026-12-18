@@ -41,7 +41,7 @@
 	{#each techGroups as group (group.label)}
 		<div class="info-row">
 			<span class="label">{group.label}</span>
-			<span class="muted" aria-hidden="true">-&gt;</span>
+			<span class="muted row-arrow" aria-hidden="true"><Glyph glyph="->" /></span>
 			<span>
 				{#each group.items as item, idx (item)}
 					{item}{#if idx < group.items.length - 1}&nbsp;<span class="muted">/</span>&nbsp;{/if}
@@ -59,12 +59,12 @@
 	</div>
 	<div class="info-row">
 		<span class="label">stack</span>
-		<span class="muted" aria-hidden="true">-&gt;</span>
+		<span class="muted row-arrow" aria-hidden="true"><Glyph glyph="->" /></span>
 		<span>sveltekit <span class="muted">/</span> vite <span class="muted">/</span> cloudflare workers</span>
 	</div>
 	<div class="info-row">
 		<span class="label">fonts</span>
-		<span class="muted" aria-hidden="true">-&gt;</span>
+		<span class="muted row-arrow" aria-hidden="true"><Glyph glyph="->" /></span>
 		<span>
 			space mono <span class="muted">/</span>
 			<span class="sans-sample">space grotesk</span>
@@ -123,8 +123,14 @@
 		font-size: 1.1rem;
 		margin: 0.55rem 0;
 		display: flex;
+		align-items: center;
 		flex-wrap: wrap;
 		gap: 0.45rem 0.65rem;
+	}
+
+	.row-arrow {
+		display: inline-flex;
+		align-items: center;
 	}
 
 	.label {

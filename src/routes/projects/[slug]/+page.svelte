@@ -81,10 +81,10 @@
 
 		{#if project.slides.length > 1}
 			<button class="nav-btn prev" type="button" onclick={prevSlide} aria-label="previous slide">
-				<span aria-hidden="true">&lt;-</span>
+				<span aria-hidden="true"><Glyph glyph="<-" /></span>
 			</button>
 			<button class="nav-btn next" type="button" onclick={nextSlide} aria-label="next slide">
-				<span aria-hidden="true">-&gt;</span>
+				<span aria-hidden="true"><Glyph glyph="->" /></span>
 			</button>
 		{/if}
 	</section>

@@ -154,28 +154,41 @@ hr {
 /* Reusable interactive link styles */
 
 .slash-link {
-	position: relative;
 	display: inline-flex;
 	align-items: center;
 	font-family: var(--font-mono);
+	gap: 0.08ch;
+	transition: color 0.22s ease;
+
+	.slash-slot {
+		display: inline-grid;
+		place-items: center;
+		width: 1ch;
+		height: 1em;
+		flex-shrink: 0;
+		overflow: visible;
+	}
+
+	.slash-prefix,
+	.hover-glyph {
+		grid-area: 1 / 1;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		transition:
+			opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+			transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+	}
 
 	.slash-prefix {
-		display: inline-block;
-		transition:
-			transform 0.25s ease,
-			margin-right 0.25s ease;
-		transform-origin: center;
 		line-height: 1;
+		opacity: 1;
+		transform: translateX(0) rotate(0deg);
 	}
 
 	.hover-glyph {
-		position: absolute;
-		left: 0;
 		opacity: 0;
-		transform: rotate(-60deg) scale(0.7);
-		transition:
-			opacity 0.2s ease,
-			transform 0.25s ease;
+		transform: translateX(-0.22em) scale(0.92);
 	}
 
 	&:hover,
@@ -183,14 +196,13 @@ hr {
 		color: var(--ink-strong);
 
 		.slash-prefix {
-			transform: scale(0.45) rotate(68deg);
-			margin-right: 0.55ch;
 			opacity: 0;
+			transform: translateX(0.18em) rotate(18deg);
 		}
 
 		.hover-glyph {
 			opacity: 1;
-			transform: rotate(0deg) scale(1);
+			transform: translateX(0) scale(1);
 		}
 	}
 }
@@ -198,37 +210,41 @@ hr {
 .ext-link {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.45ch;
+	gap: 0.38em;
 	text-decoration: underline transparent 2px;
-	text-underline-offset: 0.2em;
-	transition: text-decoration-color 0.2s ease;
+	text-underline-offset: 0.22em;
+	transition:
+		color 0.2s ease,
+		text-decoration-color 0.2s ease;
 
 	.glyph {
-		display: inline-block;
-		transition: transform 0.2s ease;
+		transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 	}
 
 	&:hover,
 	&:focus-visible {
+		color: var(--ink-strong);
 		text-decoration-color: var(--ink-base);
 
 		.glyph {
-			transform: translate(0.18em, -0.18em);
+			transform: translate(0.14em, -0.14em);
 		}
 	}
 }
 
 .reveal-link {
+	.reveal-title {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.38em;
+	}
+
 	.glyph {
-		display: inline-block;
-		width: 0;
-		margin-left: 0.45ch;
 		opacity: 0;
-		transform: translateX(-0.5em);
+		transform: translateX(-0.28em);
 		transition:
-			opacity 0.2s ease,
-			transform 0.2s ease;
-		white-space: nowrap;
+			opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+			transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 	}
 
 	&:hover,
@@ -243,15 +259,14 @@ hr {
 .back-link {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.5ch;
+	gap: 0.42em;
 	font-family: var(--font-mono);
 	font-size: 1.375rem;
 	color: var(--ink-soft);
 	transition: color 0.2s ease;
 
 	.glyph {
-		display: inline-block;
-		transition: transform 0.2s ease;
+		transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 	}
 
 	&:hover,
@@ -259,7 +274,7 @@ hr {
 		color: var(--ink-strong);
 
 		.glyph {
-			transform: translateX(-0.28em);
+			transform: translateX(-0.22em);
 		}
 	}
 }

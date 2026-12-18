@@ -21,7 +21,10 @@
 		<nav aria-label="sections">
 			{#each siteConfig.nav as item (item.href)}
 				<a class="slash-link" href={item.href}>
-					<span class="hover-glyph"><Glyph /></span><span class="slash-prefix" aria-hidden="true">/</span>{item.label}
+					<span class="slash-slot" aria-hidden="true">
+						<span class="slash-prefix">/</span>
+						<span class="hover-glyph"><Glyph glyph=">" /></span>
+					</span>{item.label}
 				</a>
 			{/each}
 		</nav>

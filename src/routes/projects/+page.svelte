@@ -18,7 +18,7 @@
 				<div class="thumb">
 					<PlaceholderFrame pattern={project.pattern} accent={project.accent} />
 				</div>
-				<h2>{project.title}<Glyph /></h2>
+				<h2 class="reveal-title">{project.title}<Glyph glyph="->" /></h2>
 				<p class="summary">{project.summary}</p>
 			</a>
 		{/each}
