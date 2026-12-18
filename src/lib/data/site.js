@@ -1,7 +1,7 @@
 export const siteConfig = {
 	name: 'oreo',
-	tagline: 'building clean, fast things for the web. placeholder intro you can swap anytime.',
-	url: 'https://example.com',
+	tagline: 'hey, i build clean interfaces, client sites, and small web experiments.',
+	url: 'https://oreo-portfolio.syedsarimalisabri5.workers.dev',
 	emailParts: ['hello', 'example.com'],
 	discordHandle: 'yeahoreo',
 	githubUrl: 'https://github.com/yeahoreo',
@@ -13,9 +13,9 @@ export const siteConfig = {
 };
 
 export const techGroups = [
-	{ label: 'languages', items: ['js', 'ts', 'html', 'css', 'python'] },
-	{ label: 'frameworks', items: ['sveltekit', 'vite', 'node'] },
-	{ label: 'tools', items: ['git', 'cloudflare', 'figma', 'vscode'] }
+	{ label: 'languages', items: ['html', 'css', 'js', 'ts', 'python'] },
+	{ label: 'frameworks', items: ['sveltekit', 'vite', 'supabase'] },
+	{ label: 'tools', items: ['git', 'cloudflare', 'vercel', 'figma', 'vscode'] }
 ];
 
 export const swatches = [
@@ -32,151 +32,118 @@ export const swatches = [
 ];
 
 /**
- * Placeholder project records.
- * Drop real screenshots into static/ or src/lib/assets/ later and update each entry.
+ * Project entries.
+ * Replace geometric PlaceholderFrame visuals with real screenshots whenever ready.
  */
 export const projects = [
 	{
-		slug: 'project-alpha',
-		title: 'project alpha',
-		summary: 'short one-line summary for your first featured build',
+		slug: 'akkas-collection',
+		title: 'akkas collection',
+		summary: 'editorial jewelry storefront built for a client',
 		year: '2026',
-		stack: ['sveltekit', 'css', 'cloudflare'],
+		stack: ['html', 'css', 'js', 'vercel'],
 		pattern: 'grid',
 		accent: '--accent-cyan',
-		liveUrl: 'https://example.com',
-		repoUrl: 'https://github.com/yeahoreo',
+		liveUrl: '',
+		repoUrl: '',
 		slides: [
-			{ label: 'overview screen', caption: 'replace with desktop hero screenshot' },
-			{ label: 'detail view', caption: 'replace with core feature screenshot' },
-			{ label: 'mobile layout', caption: 'replace with responsive mobile capture' }
+			{ label: 'hero & editorial landing', caption: 'video hero with champagne-gray and gold palette' },
+			{ label: 'collection catalog', caption: 'filterable rings, necklaces, earrings, bangles, bracelets & bridal' },
+			{ label: 'product page & sizing', caption: 'sticky detail panel with indian ring and bangle size picker' }
 		],
 		sections: [
 			{
 				heading: 'overview',
 				paragraphs: [
-					'this is a placeholder case study so you can see the rhythm of the detail page without shipping unnecessary images or copied content.',
-					'swap these entries inside src/lib/data/projects.js whenever your real project write-ups and screenshots are ready.'
+					'a client storefront for akkas collection, a jewelry shop established in 1984. designed with a restrained cartier-inspired editorial layout rather than heavy e-commerce clutter.',
+					'instead of the usual black-and-gold pairing, the palette pulls champagne gray and muted gold tones straight from the shop signage, paired with jost for ui, cormorant garamond for headings, and cinzel for the wordmark.'
 				]
 			},
 			{
-				heading: 'notes',
+				heading: 'architecture',
 				paragraphs: [
-					'each project keeps its title, one-line summary, links, placeholder slides, and structured prose sections in one place.'
+					'built with plain html, css, and javascript with zero framework overhead. catalog data, store settings, and categories live in a single data module so moving to a database later only requires swapping two lookup helpers.',
+					'includes shared header/footer/cart drawer rendering, fluid viewport-based typography scaling, a localstorage shopping bag, and a prefilled whatsapp checkout flow tailored to the client.'
 				]
 			}
 		]
 	},
 	{
-		slug: 'project-beta',
-		title: 'project beta',
-		summary: 'a clean slot ready for a tool, app, or experiment',
+		slug: 'roamly',
+		title: 'roamly',
+		summary: 'demo esim storefront for pakistan and international travel',
 		year: '2026',
-		stack: ['typescript', 'vite'],
+		stack: ['html', 'css', 'js', 'vercel'],
 		pattern: 'diagonal',
 		accent: '--accent-violet',
-		liveUrl: '',
-		repoUrl: 'https://github.com/yeahoreo',
+		liveUrl: 'https://roamly-esim.vercel.app',
+		repoUrl: 'https://github.com/yeahoreo/roamly',
 		slides: [
-			{ label: 'workspace view', caption: 'replace with main app screenshot' },
-			{ label: 'settings panel', caption: 'replace with secondary screenshot' }
+			{ label: 'full-bleed hero & plan picker', caption: 'dark-first layout with destination-reactive backdrop' },
+			{ label: 'destination detail view', caption: 'plans, coverage, compatible phones, and faq tabs' },
+			{ label: 'slim nav & mega dropdown', caption: 'frosted glass dropdown with restrained motion blur' }
 		],
 		sections: [
 			{
 				heading: 'overview',
 				paragraphs: [
-					'use this section to describe the problem you wanted to solve, the tradeoffs you made, and what you learned while building it.'
+					'roamly is a demo esim store focused on visiting pakistan and traveling abroad. it explores clean, calm product ui with dark mode as default, a dedicated light mode toggle, and flat neutral surfaces driven by destination photography rather than neon gradients.',
+					'no real esims are sold or activated; the focus is on layout clarity, fast browsing, and thoughtful micro-interactions.'
 				]
-			}
-		]
-	},
-	{
-		slug: 'project-gamma',
-		title: 'project gamma',
-		summary: 'placeholder card for a design system or frontend piece',
-		year: '2025',
-		stack: ['html', 'css', 'javascript'],
-		pattern: 'dots',
-		accent: '--accent-magenta',
-		liveUrl: 'https://example.com',
-		repoUrl: '',
-		slides: [
-			{ label: 'component preview', caption: 'replace with ui preview image' },
-			{ label: 'token sheet', caption: 'replace with design system screenshot' },
-			{ label: 'interaction demo', caption: 'replace with animated preview later' }
-		],
-		sections: [
+			},
 			{
-				heading: 'overview',
+				heading: 'design & implementation',
 				paragraphs: [
-					'when you are ready to add real media, put optimized images in src/lib/assets/ or static/ and render them in the carousel slide component.'
+					'built as a zero-build html/css/js app with hash routing across home, browse, destination detail, checkout/order ui, settings, help, and legal pages.',
+					'key ui details include thin plain icons without background boxes, depth via subtle drop shadows instead of heavy borders, an interactive plan picker and best-value comparison table, and a full-screen mobile navigation menu.'
 				]
 			}
 		]
 	},
 	{
-		slug: 'project-delta',
-		title: 'project delta',
-		summary: 'another slot to preview the responsive multi-column grid',
-		year: '2025',
-		stack: ['cloudflare', 'workers'],
-		pattern: 'cross',
+		slug: 'atmos',
+		title: 'atmos',
+		summary: 'weather app experiment exploring liquid glass and ambient effects',
+		year: '2026',
+		stack: ['react', 'css', 'ui experiment'],
+		pattern: 'rings',
 		accent: '--accent-cyan',
 		liveUrl: '',
-		repoUrl: 'https://github.com/yeahoreo',
+		repoUrl: '',
 		slides: [
-			{ label: 'architecture view', caption: 'replace with diagram or screenshot' },
-			{ label: 'terminal output', caption: 'replace with cli capture' }
+			{ label: 'forecast view', caption: 'apple weather-inspired layout with dimensional temperature type' },
+			{ label: 'glass refraction study', caption: 'refining frosted and liquid glass surfaces on cards' }
 		],
 		sections: [
 			{
 				heading: 'overview',
 				paragraphs: [
-					'add or remove items from the projects array and the bracketed count on /projects updates automatically.'
+					'a small weather web app built for fun, inspired by apple weather mixed with my own visual experiments.',
+					'most of the ongoing work focuses on replacing generic frosted blur with cleaner glass refraction and subtle weather-reactive atmosphere—clouds, fog layers, rain on cards, and a more dimensional main temperature readout.'
 				]
 			}
 		]
 	},
 	{
-		slug: 'project-epsilon',
-		title: 'project epsilon',
-		summary: 'minimal placeholder entry you can rename or delete',
+		slug: 'oreos-cafe',
+		title: "oreo's cafe",
+		summary: 'cafe ordering site with frosted menus and supabase backend',
 		year: '2025',
-		stack: ['svelte', 'vanilla css'],
-		pattern: 'rings',
-		accent: '--accent-violet',
-		liveUrl: '',
-		repoUrl: 'https://github.com/yeahoreo',
-		slides: [
-			{ label: 'landing frame', caption: 'replace with real screenshot later' }
-		],
-		sections: [
-			{
-				heading: 'overview',
-				paragraphs: [
-					'this layout intentionally avoids heavy dependencies so the initial site stays fast, readable, and easy to customize.'
-				]
-			}
-		]
-	},
-	{
-		slug: 'project-zeta',
-		title: 'project zeta',
-		summary: 'extra card filling out a balanced grid on wide screens',
-		year: '2024',
-		stack: ['python', 'api'],
-		pattern: 'bars',
+		stack: ['html', 'css', 'js', 'supabase'],
+		pattern: 'dots',
 		accent: '--accent-magenta',
 		liveUrl: '',
-		repoUrl: 'https://github.com/yeahoreo',
+		repoUrl: 'https://github.com/yeahoreo/oreos-cafe',
 		slides: [
-			{ label: 'preview frame', caption: 'replace with screenshot or demo gif' }
+			{ label: 'menu & ordering flow', caption: 'inter typography, simple icons, and frosted tinted menus' },
+			{ label: 'backend orders', caption: 'supabase-powered ordering reference used across newer builds' }
 		],
 		sections: [
 			{
 				heading: 'overview',
 				paragraphs: [
-					'duplicate any entry in src/lib/data/projects.js to create a new case study page automatically prerendered at build time.'
+					'a clean cafe website built around inter typography, plain thin icons, and frosted glass menu panels with subtle backdrop blur.',
+					'backed by supabase for ordering, it also served as the design and workflow reference for roamly.'
 				]
 			}
 		]

@@ -157,52 +157,27 @@ hr {
 	display: inline-flex;
 	align-items: center;
 	font-family: var(--font-mono);
-	gap: 0.08ch;
-	transition: color 0.22s ease;
+	transition: color 0.28s ease;
 
 	.slash-slot {
-		display: inline-grid;
-		place-items: center;
-		width: 1ch;
-		height: 1em;
-		flex-shrink: 0;
-		overflow: visible;
-	}
-
-	.slash-prefix,
-	.hover-glyph {
-		grid-area: 1 / 1;
 		display: inline-flex;
 		align-items: center;
-		justify-content: center;
+		width: 0.78em;
+		margin-right: 0.14em;
+		flex-shrink: 0;
+		overflow: visible;
 		transition:
-			opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-			transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-	}
-
-	.slash-prefix {
-		line-height: 1;
-		opacity: 1;
-		transform: translateX(0) rotate(0deg);
-	}
-
-	.hover-glyph {
-		opacity: 0;
-		transform: translateX(-0.22em) scale(0.92);
+			width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+			margin-right 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 	}
 
 	&:hover,
 	&:focus-visible {
 		color: var(--ink-strong);
 
-		.slash-prefix {
-			opacity: 0;
-			transform: translateX(0.18em) rotate(18deg);
-		}
-
-		.hover-glyph {
-			opacity: 1;
-			transform: translateX(0) scale(1);
+		.slash-slot {
+			width: 1.18em;
+			margin-right: 0.28em;
 		}
 	}
 }

@@ -8,8 +8,8 @@
 	<h1>about</h1>
 
 	<p>
-		placeholder bio for {siteConfig.name}. write a couple of short sentences here about what you
-		study or build, what topics excite you, and the kind of work you enjoy making.
+		hey, i'm {siteConfig.name}. i like building clean web interfaces, client storefronts, and
+		small ui experiments—focused on sharp typography, restrained motion, and fast static sites.
 	</p>
 
 	<h2>links</h2>

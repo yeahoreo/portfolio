@@ -2,7 +2,7 @@
 	import { siteConfig } from '$lib/data/site.js';
 	import BrandMark from '$lib/components/BrandMark.svelte';
 	import ContourCanvas from '$lib/components/ContourCanvas.svelte';
-	import Glyph from '$lib/components/Glyph.svelte';
+	import SlashArrow from '$lib/components/SlashArrow.svelte';
 </script>
 
 <ContourCanvas />
@@ -21,10 +21,7 @@
 		<nav aria-label="sections">
 			{#each siteConfig.nav as item (item.href)}
 				<a class="slash-link" href={item.href}>
-					<span class="slash-slot" aria-hidden="true">
-						<span class="slash-prefix">/</span>
-						<span class="hover-glyph"><Glyph glyph=">" /></span>
-					</span>{item.label}
+					<span class="slash-slot"><SlashArrow /></span>{item.label}
 				</a>
 			{/each}
 		</nav>

@@ -10,7 +10,7 @@
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { siteConfig } from '$lib/data/site.js';
 	import BrandMark from '$lib/components/BrandMark.svelte';
-	import Glyph from '$lib/components/Glyph.svelte';
+	import SlashArrow from '$lib/components/SlashArrow.svelte';
 	import MetaHead from '$lib/components/MetaHead.svelte';
 
 	let { children } = $props();
@@ -76,10 +76,7 @@
 	<nav aria-label="primary">
 		{#each siteConfig.nav as item (item.href)}
 			<a class="slash-link" href={item.href}>
-				<span class="slash-slot" aria-hidden="true">
-					<span class="slash-prefix">/</span>
-					<span class="hover-glyph"><Glyph glyph=">" /></span>
-				</span>{item.label}
+				<span class="slash-slot"><SlashArrow /></span>{item.label}
 			</a>
 		{/each}
 	</nav>
