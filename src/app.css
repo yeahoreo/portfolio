@@ -15,7 +15,7 @@
 	--accent-sky: hsl(205, 45%, 68%);
 	--accent-clay: hsl(14, 52%, 64%);
 
-	--font-display: 'Instrument Serif', Georgia, serif;
+	--font-display: var(--font-sans);
 	--font-sans: 'Space Grotesk Variable', system-ui, sans-serif;
 	--font-mono: 'Space Mono', ui-monospace, SFMono-Regular, monospace;
 
@@ -71,24 +71,24 @@ h2,
 h3,
 h4 {
 	font-family: var(--font-display);
-	font-weight: 400;
+	font-weight: 500;
 	line-height: 1.1;
 	color: var(--ink-strong);
-	letter-spacing: -0.01em;
+	letter-spacing: -0.035em;
 }
 
 h1 {
-	font-size: 4rem;
+	font-size: 3.1rem;
 	margin: 1rem 0 1.75rem;
 }
 
 h2 {
-	font-size: 2.3rem;
-	margin: 2.75rem 0 1rem;
+	font-size: 1.75rem;
+	margin: 2.5rem 0 1rem;
 }
 
 h3 {
-	font-size: 1.6rem;
+	font-size: 1.3rem;
 	margin: 1.5rem 0 0.75rem;
 }
 

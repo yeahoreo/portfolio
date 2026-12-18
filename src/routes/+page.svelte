@@ -49,9 +49,10 @@
 
 	h1 {
 		margin: 0;
-		font-size: clamp(6rem, 15vw, 11rem);
-		line-height: 0.88;
-		letter-spacing: -0.03em;
+		font-size: clamp(5.5rem, 13vw, 10rem);
+		font-weight: 400;
+		line-height: 0.9;
+		letter-spacing: -0.06em;
 		animation: rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
 	}
 

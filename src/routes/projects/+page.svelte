@@ -1,16 +1,30 @@
 <script>
 	import Glyph from '$lib/components/Glyph.svelte';
 	import PlaceholderFrame from '$lib/components/PlaceholderFrame.svelte';
+	import SolarSystem from '$lib/components/SolarSystem.svelte';
 
 	let { data } = $props();
+
+	let view = $state('orbit');
 </script>
 
-<main class="gallery">
-	<h1>
-		projects<span class="count" aria-label="{data.projects.length} projects">
-			[{data.projects.length}]
-		</span>
-	</h1>
+<main class="gallery" class:show-list={view === 'list'}>
+	<div class="top">
+		<h1>
+			projects<span class="count" aria-label="{data.projects.length} projects">
+				[{data.projects.length}]
+			</span>
+		</h1>
+
+		<div class="toggle" role="group" aria-label="view">
+			<button type="button" class:on={view === 'orbit'} aria-pressed={view === 'orbit'} onclick={() => (view = 'orbit')}>orbit</button>
+			<button type="button" class:on={view === 'list'} aria-pressed={view === 'list'} onclick={() => (view = 'list')}>list</button>
+		</div>
+	</div>
+
+	<div class="orbit-view">
+		<SolarSystem projects={data.projects} />
+	</div>
 
 	<div class="grid">
 		{#each data.projects as project (project.slug)}
@@ -31,10 +45,48 @@
 		padding: 0 var(--gutter-wide) 5rem;
 	}
 
+	.top {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
+	.toggle {
+		display: flex;
+		gap: 1.5rem;
+		font-family: var(--font-mono);
+		font-size: 1.05rem;
+	}
+
+	.toggle button {
+		color: var(--ink-muted);
+		transition: color 0.3s ease;
+	}
+
+	.toggle button:hover,
+	.toggle button:focus-visible,
+	.toggle button.on {
+		color: var(--ink-strong);
+	}
+
+	.toggle button:focus-visible {
+		outline: 1px solid var(--ink-muted);
+		outline-offset: 0.3em;
+	}
+
 	.grid {
-		display: grid;
+		display: none;
 		grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
 		gap: 2.25rem 2rem;
+	}
+
+	.show-list .grid {
+		display: grid;
+	}
+
+	.show-list .orbit-view {
+		display: none;
 	}
 
 	.card {
@@ -65,7 +117,7 @@
 	}
 
 	h2 {
-		font-size: 2.1rem;
+		font-size: 1.6rem;
 		margin: 0.7rem 0 0.2rem;
 		color: var(--ink-base);
 	}
@@ -75,6 +127,18 @@
 		font-size: 1rem;
 		line-height: 1.5;
 		color: var(--ink-soft);
+	}
+
+	/* no hover on touch, and not enough room on a phone: the list is the page there */
+	@media (hover: none), (max-width: 760px) {
+		.orbit-view,
+		.toggle {
+			display: none;
+		}
+
+		.grid {
+			display: grid;
+		}
 	}
 
 	@media (max-width: 850px) {
