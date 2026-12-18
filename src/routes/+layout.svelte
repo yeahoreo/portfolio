@@ -75,7 +75,11 @@
 
 	<nav aria-label="primary">
 		{#each siteConfig.nav as item (item.href)}
-			<a class="slash-link" href={item.href}>
+			<a
+				class="slash-link"
+				href={item.href}
+				aria-current={page.url.pathname.startsWith(item.href) ? 'page' : undefined}
+			>
 				<span class="slash-slot"><SlashArrow /></span>{item.label}
 			</a>
 		{/each}

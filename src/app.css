@@ -44,6 +44,7 @@
 
 html {
 	height: 100%;
+	overflow-x: clip;
 	scrollbar-width: thin;
 	scrollbar-color: var(--surface-2) transparent;
 	scrollbar-gutter: stable;
@@ -58,7 +59,7 @@ body {
 	color: var(--ink-base);
 	font-family: var(--font-sans);
 	font-weight: 300;
-	overflow-x: hidden;
+	overflow-x: clip;
 }
 
 h1,
@@ -157,28 +158,38 @@ hr {
 	display: inline-flex;
 	align-items: center;
 	font-family: var(--font-mono);
-	transition: color 0.28s ease;
+	transition: color 0.4s ease;
 
+	/* the slot is the only thing that changes size; the label rides along and
+	   the links after it are pushed over, all on the same curve as the slash */
 	.slash-slot {
 		display: inline-flex;
 		align-items: center;
-		width: 0.78em;
-		margin-right: 0.14em;
+		width: 0.44em;
+		margin-right: 0.02em;
 		flex-shrink: 0;
 		overflow: visible;
 		transition:
-			width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-			margin-right 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+			width 0.95s cubic-bezier(0.45, 0.05, 0.25, 1),
+			margin-right 0.95s cubic-bezier(0.45, 0.05, 0.25, 1);
 	}
 
 	&:hover,
-	&:focus-visible {
+	&:focus-visible,
+	&[aria-current='page'] {
 		color: var(--ink-strong);
+	}
 
-		.slash-slot {
-			width: 1.18em;
-			margin-right: 0.28em;
-		}
+	&:hover .slash-slot,
+	&:focus-visible .slash-slot {
+		width: 1.02em;
+		margin-right: 0.22em;
+	}
+
+	&:focus-visible {
+		outline: 1px solid var(--ink-muted);
+		outline-offset: 0.35em;
+		border-radius: 2px;
 	}
 }
 
