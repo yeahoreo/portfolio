@@ -1,0 +1,9 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "oreo-portfolio",
+	"compatibility_date": "2026-12-18",
+	"assets": {
+		"directory": "./build",
+		"not_found_handling": "404-page"
+	}
+}
