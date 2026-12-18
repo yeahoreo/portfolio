@@ -20,6 +20,7 @@
 	},
 	"dependencies": {
 		"@fontsource-variable/space-grotesk": "^5.2.5",
+		"@fontsource/instrument-serif": "^5.3.1",
 		"@fontsource/space-mono": "^5.2.5",
 		"www": "file:../www"
 	}

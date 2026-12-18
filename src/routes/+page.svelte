@@ -1,27 +1,29 @@
 <script>
-	import { siteConfig } from '$lib/data/site.js';
-	import BrandMark from '$lib/components/BrandMark.svelte';
-	import ContourCanvas from '$lib/components/ContourCanvas.svelte';
+	import { siteConfig, projects } from '$lib/data/site.js';
+	import CookieBackdrop from '$lib/components/CookieBackdrop.svelte';
 	import SlashArrow from '$lib/components/SlashArrow.svelte';
+
+	// one quiet line of context per destination, never invented numbers
+	const notes = {
+		'/about': 'who i am',
+		'/projects': String(projects.length).padStart(2, '0'),
+		'/contact': 'say hi'
+	};
 </script>
 
-<ContourCanvas />
+<CookieBackdrop />
 
 <main class="hero">
 	<div class="inner">
-		<div class="title-row">
-			<h1>{siteConfig.name}</h1>
-			<div class="hero-mark">
-				<BrandMark animated={true} />
-			</div>
-		</div>
-
+		<h1>{siteConfig.name}</h1>
 		<p class="tagline">{siteConfig.tagline}</p>
 
 		<nav aria-label="sections">
-			{#each siteConfig.nav as item (item.href)}
-				<a class="slash-link" href={item.href}>
-					<span class="slash-slot"><SlashArrow /></span>{item.label}
+			{#each siteConfig.nav as item, i (item.href)}
+				<a class="slash-link row" href={item.href} style:--i={i}>
+					<span class="slash-slot"><SlashArrow /></span>
+					<span class="label">{item.label}</span>
+					<span class="note">{notes[item.href] ?? ''}</span>
 				</a>
 			{/each}
 		</nav>
@@ -35,59 +37,78 @@
 		flex: 1;
 		display: flex;
 		align-items: center;
-		justify-content: center;
-		padding: 0 var(--gutter-narrow) var(--header-height);
+		padding: 0 var(--gutter-wide) var(--header-height);
 		min-height: calc(100vh - var(--header-height));
 	}
 
 	.inner {
-		max-width: 44rem;
-	}
-
-	.title-row {
-		display: flex;
-		align-items: center;
-		gap: 1.5rem;
+		width: 100%;
+		max-width: 31rem;
+		margin-left: max(0px, calc((100% - 70rem) / 2));
 	}
 
 	h1 {
 		margin: 0;
-		font-size: 3.1rem;
-	}
-
-	.hero-mark {
-		width: 3.25rem;
-		height: 3.25rem;
-		flex-shrink: 0;
+		font-size: clamp(6rem, 15vw, 11rem);
+		line-height: 0.88;
+		letter-spacing: -0.03em;
+		animation: rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
 	}
 
 	.tagline {
-		font-size: 1.2rem;
-		color: var(--ink-base);
-		margin: 1rem 0 1.75rem;
+		max-width: 26rem;
+		margin: 1.75rem 0 2.75rem;
+		font-size: 1.15rem;
+		line-height: 1.6;
+		color: var(--ink-soft);
+		animation: rise 0.8s 0.1s cubic-bezier(0.22, 1, 0.36, 1) both;
 	}
 
 	nav {
 		display: flex;
-		flex-wrap: wrap;
-		gap: 1.25rem 2.25rem;
+		flex-direction: column;
 	}
 
-	nav a {
-		font-size: 1.45rem;
+	.row {
+		display: flex;
+		align-items: center;
+		padding: 1.05rem 0;
+		border-top: 1px solid var(--surface-2);
+		font-size: 1.5rem;
 		color: var(--ink-base);
+		animation: rise 0.7s calc(0.2s + var(--i) * 0.07s) cubic-bezier(0.22, 1, 0.36, 1) both;
 	}
 
-	@media (max-width: 640px) {
-		.title-row {
-			flex-direction: column-reverse;
-			align-items: flex-start;
-			gap: 0.75rem;
+	.row:last-child {
+		border-bottom: 1px solid var(--surface-2);
+	}
+
+	.note {
+		margin-left: auto;
+		font-size: 0.95rem;
+		color: var(--ink-muted);
+		transition: color 0.4s ease;
+	}
+
+	.row:hover .note,
+	.row:focus-visible .note {
+		color: var(--ink-soft);
+	}
+
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(0.9rem);
+		}
+	}
+
+	@media (max-width: 960px) {
+		.hero {
+			padding: 0 var(--gutter-narrow) var(--header-height);
 		}
 
-		nav {
-			flex-direction: column;
-			gap: 0.9rem;
+		.inner {
+			margin-left: 0;
 		}
 	}
 </style>

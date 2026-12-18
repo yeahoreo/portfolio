@@ -132,7 +132,7 @@
 	}
 
 	h1 {
-		font-size: 2.5rem;
+		font-size: 3.6rem;
 		margin: 0;
 	}
 

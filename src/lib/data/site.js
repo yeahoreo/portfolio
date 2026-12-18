@@ -26,9 +26,11 @@ export const swatches = [
 	{ token: '--ink-soft', label: 'ink-2', darkText: true },
 	{ token: '--ink-base', label: 'ink-1', darkText: true },
 	{ token: '--ink-strong', label: 'ink-0', darkText: true },
-	{ token: '--accent-magenta', label: 'pink', darkText: true },
-	{ token: '--accent-violet', label: 'violet', darkText: true },
-	{ token: '--accent-cyan', label: 'cyan', darkText: true }
+	{ token: '--accent-cream', label: 'cream', darkText: true },
+	{ token: '--accent-gold', label: 'gold', darkText: true },
+	{ token: '--accent-sage', label: 'sage', darkText: true },
+	{ token: '--accent-sky', label: 'sky', darkText: true },
+	{ token: '--accent-clay', label: 'clay', darkText: true }
 ];
 
 /**
@@ -43,7 +45,7 @@ export const projects = [
 		year: '2026',
 		stack: ['html', 'css', 'js', 'supabase', 'vercel'],
 		pattern: 'grid',
-		accent: '--accent-cyan',
+		accent: '--accent-gold',
 		liveUrl: 'https://akkas-collection.vercel.app/',
 		repoUrl: '',
 		slides: [
@@ -100,7 +102,7 @@ export const projects = [
 		year: '2026',
 		stack: ['html', 'css', 'js', 'vercel'],
 		pattern: 'diagonal',
-		accent: '--accent-violet',
+		accent: '--accent-sage',
 		liveUrl: 'https://roamly-gamma-two.vercel.app',
 		repoUrl: 'https://github.com/yeahoreo/roamly',
 		slides: [
@@ -145,7 +147,7 @@ export const projects = [
 		year: '2026',
 		stack: ['react', 'css', 'ui experiment'],
 		pattern: 'rings',
-		accent: '--accent-cyan',
+		accent: '--accent-sky',
 		liveUrl: '',
 		repoUrl: '',
 		slides: [
@@ -169,7 +171,7 @@ export const projects = [
 		year: '2025',
 		stack: ['html', 'css', 'js', 'supabase', 'pwa', 'vercel'],
 		pattern: 'dots',
-		accent: '--accent-magenta',
+		accent: '--accent-clay',
 		liveUrl: 'https://oreos-cafe.vercel.app/',
 		repoUrl: 'https://github.com/yeahoreo/oreos-cafe',
 		slides: [

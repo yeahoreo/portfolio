@@ -1,5 +1,5 @@
 <script>
-	let { pattern = 'grid', accent = '--accent-cyan', label = '', sublabel = '' } = $props();
+	let { pattern = 'grid', accent = '--accent-cream', label = '', sublabel = '' } = $props();
 </script>
 
 <div class="frame" style:--frame-accent={`var(${accent})`}>
@@ -75,8 +75,8 @@
 		position: relative;
 		width: 100%;
 		aspect-ratio: var(--frame-ratio, 16 / 9);
-		background: var(--surface-1);
-		border: 1px solid var(--surface-2);
+		background: color-mix(in srgb, var(--frame-accent) 7%, var(--surface-1));
+		border: 1px solid color-mix(in srgb, var(--frame-accent) 16%, var(--surface-2));
 		overflow: hidden;
 	}
 
@@ -88,12 +88,11 @@
 
 	.overlay {
 		position: absolute;
-		inset: 0;
+		inset: auto 0 0 0;
 		display: flex;
 		flex-direction: column;
-		justify-content: flex-end;
-		padding: 1rem 1.25rem;
-		background: linear-gradient(to top, hsla(220, 12%, 8%, 0.72), transparent 65%);
+		padding: 0.75rem 1.25rem 0.9rem;
+		background: color-mix(in srgb, var(--surface-0) 78%, transparent);
 	}
 
 	.label {

@@ -65,8 +65,8 @@
 	}
 
 	h2 {
-		font-size: 1.4rem;
-		margin: 0.85rem 0 0.25rem;
+		font-size: 2.1rem;
+		margin: 0.7rem 0 0.2rem;
 		color: var(--ink-base);
 	}
 

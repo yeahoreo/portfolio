@@ -1,17 +1,21 @@
 :root {
-	--surface-0: hsl(220, 12%, 8%);
-	--surface-1: hsl(220, 12%, 11%);
-	--surface-2: hsl(220, 12%, 17%);
+	--surface-0: hsl(30, 9%, 7%);
+	--surface-1: hsl(30, 8%, 10%);
+	--surface-2: hsl(30, 7%, 16%);
 
-	--ink-muted: hsl(220, 12%, 38%);
-	--ink-soft: hsl(220, 14%, 58%);
-	--ink-base: hsl(220, 26%, 82%);
-	--ink-strong: hsl(220, 40%, 92%);
+	--ink-muted: hsl(32, 8%, 38%);
+	--ink-soft: hsl(36, 10%, 58%);
+	--ink-base: hsl(40, 22%, 82%);
+	--ink-strong: hsl(42, 38%, 93%);
 
-	--accent-cyan: hsl(192, 74%, 54%);
-	--accent-violet: hsl(248, 82%, 68%);
-	--accent-magenta: hsl(290, 76%, 68%);
+	/* the cream filling is the one signature colour; the rest tint individual projects */
+	--accent-cream: hsl(42, 55%, 84%);
+	--accent-gold: hsl(40, 55%, 63%);
+	--accent-sage: hsl(146, 32%, 64%);
+	--accent-sky: hsl(205, 45%, 68%);
+	--accent-clay: hsl(14, 52%, 64%);
 
+	--font-display: 'Instrument Serif', Georgia, serif;
 	--font-sans: 'Space Grotesk Variable', system-ui, sans-serif;
 	--font-mono: 'Space Mono', ui-monospace, SFMono-Regular, monospace;
 
@@ -28,7 +32,7 @@
 }
 
 ::selection {
-	background: var(--accent-cyan);
+	background: var(--accent-cream);
 	color: var(--surface-0);
 }
 
@@ -66,26 +70,25 @@ h1,
 h2,
 h3,
 h4 {
-	font-family: var(--font-mono);
+	font-family: var(--font-display);
 	font-weight: 400;
-	line-height: 1.35;
+	line-height: 1.1;
 	color: var(--ink-strong);
-	font-variant-ligatures: no-common-ligatures;
-	letter-spacing: -0.02em;
+	letter-spacing: -0.01em;
 }
 
 h1 {
-	font-size: 3rem;
+	font-size: 4rem;
 	margin: 1rem 0 1.75rem;
 }
 
 h2 {
-	font-size: 1.875rem;
-	margin: 2.5rem 0 1rem;
+	font-size: 2.3rem;
+	margin: 2.75rem 0 1rem;
 }
 
 h3 {
-	font-size: 1.35rem;
+	font-size: 1.6rem;
 	margin: 1.5rem 0 0.75rem;
 }
 

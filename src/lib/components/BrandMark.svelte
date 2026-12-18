@@ -2,25 +2,20 @@
 	let { animated = false } = $props();
 </script>
 
-<svg
-	class="mark"
-	class:animated
-	viewBox="0 0 40 40"
-	fill="none"
-	xmlns="http://www.w3.org/2000/svg"
-	aria-hidden="true"
->
-	<rect class="frame" x="6" y="6" width="28" height="28" stroke="var(--ink-strong)" stroke-width="2" />
-	<line
-		class="slash"
-		x1="6"
-		y1="34"
-		x2="34"
-		y2="6"
-		stroke="var(--accent-cyan)"
-		stroke-width="2.2"
+<!-- a cookie: an outer edge, the dotted embossed ring that turns, and the cream filling -->
+<svg class="mark" class:animated viewBox="0 0 40 40" fill="none" aria-hidden="true">
+	<circle class="edge" cx="20" cy="20" r="17" pathLength="1" stroke="var(--ink-strong)" stroke-width="1.6" />
+	<circle
+		class="ring"
+		cx="20"
+		cy="20"
+		r="11.5"
+		stroke="var(--ink-soft)"
+		stroke-width="1.6"
+		stroke-linecap="round"
+		stroke-dasharray="0.1 3.2"
 	/>
-	<rect class="core" x="15" y="15" width="10" height="10" fill="var(--accent-violet)" />
+	<circle class="core" cx="20" cy="20" r="4.6" fill="var(--accent-cream)" />
 </svg>
 
 <style>
@@ -28,24 +23,34 @@
 		display: block;
 		width: 100%;
 		height: 100%;
+		overflow: visible;
 	}
 
-	.animated .frame {
-		stroke-dasharray: 112;
-		stroke-dashoffset: 112;
-		animation: draw 0.6s ease forwards;
+	.ring,
+	.core {
+		transform-box: fill-box;
+		transform-origin: center;
 	}
 
-	.animated .slash {
-		stroke-dasharray: 42;
-		stroke-dashoffset: 42;
-		animation: draw 0.45s 0.25s ease forwards;
+	/* hovering anything named .brand (or the mark itself) gives the ring a quarter turn */
+	.ring {
+		transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	:global(.brand:hover) .ring,
+	:global(.brand:focus-visible) .ring {
+		transform: rotate(60deg);
+	}
+
+	.animated .edge {
+		stroke-dasharray: 1;
+		stroke-dashoffset: 1;
+		animation: draw 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 	}
 
 	.animated .core {
-		transform-origin: center;
 		transform: scale(0);
-		animation: pop 0.35s 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+		animation: pop 0.5s 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 	}
 
 	@keyframes draw {

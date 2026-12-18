@@ -66,7 +66,7 @@
 		<span class="label">fonts</span>
 		<span class="muted row-arrow" aria-hidden="true"><Glyph glyph="->" /></span>
 		<span>
-			space mono <span class="muted">/</span>
+			instrument serif <span class="muted">/</span> space mono <span class="muted">/</span>
 			<span class="sans-sample">space grotesk</span>
 		</span>
 	</div>
