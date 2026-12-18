@@ -92,9 +92,16 @@
 	<article class="narrow prose">
 		{#each project.sections as section (section.heading)}
 			<h2>{section.heading}</h2>
-			{#each section.paragraphs as paragraph, i (i)}
+			{#each section.paragraphs ?? [] as paragraph, i (i)}
 				<p>{paragraph}</p>
 			{/each}
+			{#if section.items}
+				<ul>
+					{#each section.items as item, i (i)}
+						<li>{item}</li>
+					{/each}
+				</ul>
+			{/if}
 		{/each}
 	</article>
 </main>

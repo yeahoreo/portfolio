@@ -39,31 +39,56 @@ export const projects = [
 	{
 		slug: 'akkas-collection',
 		title: 'akkas collection',
-		summary: 'editorial jewelry storefront built for a client',
+		summary: 'editorial jewelry storefront with a full admin panel, built for a karachi shop',
 		year: '2026',
-		stack: ['html', 'css', 'js', 'vercel'],
+		stack: ['html', 'css', 'js', 'supabase', 'vercel'],
 		pattern: 'grid',
 		accent: '--accent-cyan',
-		liveUrl: '',
+		liveUrl: 'https://akkas-collection.vercel.app/',
 		repoUrl: '',
 		slides: [
-			{ label: 'hero & editorial landing', caption: 'video hero with champagne-gray and gold palette' },
-			{ label: 'collection catalog', caption: 'filterable rings, necklaces, earrings, bangles, bracelets & bridal' },
-			{ label: 'product page & sizing', caption: 'sticky detail panel with indian ring and bangle size picker' }
+			{ label: 'hero & editorial landing', caption: 'rotating video and photo heroes in a champagne-gray and gold palette' },
+			{ label: 'collection catalog', caption: 'filterable rings, necklaces, earrings, bangles, bracelets & bridal sets' },
+			{ label: 'product page & sizing', caption: 'sticky detail panel with indian ring and bangle size picker' },
+			{ label: 'admin dashboard', caption: 'stock value, stock health, products, discounts and hero management' }
 		],
 		sections: [
 			{
 				heading: 'overview',
 				paragraphs: [
-					'a client storefront for akkas collection, a jewelry shop established in 1984. designed with a restrained cartier-inspired editorial layout rather than heavy e-commerce clutter.',
-					'instead of the usual black-and-gold pairing, the palette pulls champagne gray and muted gold tones straight from the shop signage, paired with jost for ui, cormorant garamond for headings, and cinzel for the wordmark.'
+					'a storefront for akkas collection, a jewelry shop in north karachi open since 1984. the layout takes its cues from cartier: lots of air, fluid full-width scaling, a video hero, and product cards that only show add to cart on hover.',
+					'instead of the usual black and gold, the palette is champagne gray and muted gold taken straight from the shop sign, with jost for ui, cormorant garamond for headings and cinzel for the wordmark.'
 				]
 			},
 			{
-				heading: 'architecture',
+				heading: 'what is on the site',
+				items: [
+					'six categories chosen by the client: rings, necklaces & chokers, earrings, bangles & kada, bracelets and bridal sets',
+					'header search with a slide-down bar that reuses the collection grid',
+					'product pages with an indian ring and bangle size picker, plus a size guide',
+					'cart drawer that survives a refresh, and a prefilled whatsapp checkout (orders go to whatsapp, delivery within karachi)',
+					'cartier-style motion: line-wipe nav hover, full-screen phone menu with slide animations, themed scrollbar and selection',
+					'store and map page, services, faq, contact and a 404'
+				]
+			},
+			{
+				heading: 'admin panel',
 				paragraphs: [
-					'built with plain html, css, and javascript with zero framework overhead. catalog data, store settings, and categories live in a single data module so moving to a database later only requires swapping two lookup helpers.',
-					'includes shared header/footer/cart drawer rendering, fluid viewport-based typography scaling, a localstorage shopping bag, and a prefilled whatsapp checkout flow tailored to the client.'
+					'the shop can run its own catalog without touching code. the admin lives at /admin.html behind an email and password login.'
+				],
+				items: [
+					'dashboard with stock value, a stock health ring, a trend line and quick actions',
+					'products: add, edit, hide or remove pieces with images and stock',
+					'discounts: the best running discount is applied automatically on the storefront',
+					'hero tab: upload videos or pictures, shown at random without repeating the last one',
+					'history with restore, so a bad edit can be undone'
+				]
+			},
+			{
+				heading: 'how it works',
+				paragraphs: [
+					'plain html, css and javascript with no framework or build step. the storefront reads products through a small data module, so the database only touches two lookup helpers. if supabase is unreachable it falls back to a built-in set of sample pieces.',
+					'the backend is supabase: products, discounts, heroes, admins, an audit log and nightly stock snapshots, with row level security on every table and storage buckets for product images and hero media. only the public key ever ships to the browser.'
 				]
 			}
 		]
@@ -76,26 +101,39 @@ export const projects = [
 		stack: ['html', 'css', 'js', 'vercel'],
 		pattern: 'diagonal',
 		accent: '--accent-violet',
-		liveUrl: 'https://roamly-esim.vercel.app',
+		liveUrl: 'https://roamly-gamma-two.vercel.app',
 		repoUrl: 'https://github.com/yeahoreo/roamly',
 		slides: [
-			{ label: 'full-bleed hero & plan picker', caption: 'dark-first layout with destination-reactive backdrop' },
-			{ label: 'destination detail view', caption: 'plans, coverage, compatible phones, and faq tabs' },
-			{ label: 'slim nav & mega dropdown', caption: 'frosted glass dropdown with restrained motion blur' }
+			{ label: 'full-bleed hero & plan picker', caption: 'dark-first layout with a visiting / traveling switch and destination backdrops' },
+			{ label: 'destination detail view', caption: 'plans, coverage, compatible phones, faq and more-like-this tabs' },
+			{ label: 'slim nav & mega dropdown', caption: 'frosted glass dropdown with a sliding pill and restrained motion blur' },
+			{ label: 'settings', caption: 'themes, accent colors, brand gradient, motion and blur controls' }
 		],
 		sections: [
 			{
 				heading: 'overview',
 				paragraphs: [
-					'roamly is a demo esim store focused on visiting pakistan and traveling abroad. it explores clean, calm product ui with dark mode as default, a dedicated light mode toggle, and flat neutral surfaces driven by destination photography rather than neon gradients.',
-					'no real esims are sold or activated; the focus is on layout clarity, fast browsing, and thoughtful micro-interactions.'
+					'roamly is a demo esim store for people visiting pakistan and people traveling out of it. it explores calm, apple-like product ui: dark by default with a light mode, flat neutral surfaces, and destination photography doing the visual work instead of neon gradients.',
+					'no real esims are sold or activated. the point is layout clarity, fast browsing and thoughtful micro-interactions.'
+				]
+			},
+			{
+				heading: 'what is on the site',
+				items: [
+					'home hero with a crossfading backdrop and a visiting / traveling pill',
+					'browse page and a detail page for every destination, from pakistan and the gulf to the uk, turkey, japan, the us and europe',
+					'interactive plan picker with a best-value comparison table',
+					'checkout, order and account screens (ui only for now)',
+					'help, supported phones, about and legal pages',
+					'seven themes, accent presets, a default sage-to-sand gradient, and motion and blur toggles in settings',
+					'full-screen mobile menu and phone-first layouts'
 				]
 			},
 			{
 				heading: 'design & implementation',
 				paragraphs: [
-					'built as a zero-build html/css/js app with hash routing across home, browse, destination detail, checkout/order ui, settings, help, and legal pages.',
-					'key ui details include thin plain icons without background boxes, depth via subtle drop shadows instead of heavy borders, an interactive plan picker and best-value comparison table, and a full-screen mobile navigation menu.'
+					'a zero-build html, css and js app with hash routing and six css tokens driving every theme. icons are thin and plain with no background boxes, depth comes from soft shadows instead of heavy borders, and text over photos gets a subtle shadow.',
+					'the nav uses a thin underline on hover and progressive blur, and content swaps use a blur-slide rather than a generic fade. plan data is mocked in one file, ready to be swapped for a backend.'
 				]
 			}
 		]
@@ -118,8 +156,8 @@ export const projects = [
 			{
 				heading: 'overview',
 				paragraphs: [
-					'a small weather web app built for fun, inspired by apple weather mixed with my own visual experiments.',
-					'most of the ongoing work focuses on replacing generic frosted blur with cleaner glass refraction and subtle weather-reactive atmosphere—clouds, fog layers, rain on cards, and a more dimensional main temperature readout.'
+					'a small weather dashboard built for fun, taking its design from ios weather and pushing it with glassmorphism. i also used the same prompt across several ai tools to compare how each one handled it.',
+					'most of the ongoing work is about replacing generic frosted blur with cleaner glass refraction and subtle weather-reactive atmosphere: clouds, fog layers, rain on cards and a more dimensional main temperature readout.'
 				]
 			}
 		]
@@ -127,23 +165,57 @@ export const projects = [
 	{
 		slug: 'oreos-cafe',
 		title: "oreo's cafe",
-		summary: 'cafe ordering site with frosted menus and supabase backend',
+		summary: 'my first website: an apple-style glass cafe with accounts, live orders and an admin workspace',
 		year: '2025',
-		stack: ['html', 'css', 'js', 'supabase'],
+		stack: ['html', 'css', 'js', 'supabase', 'pwa', 'vercel'],
 		pattern: 'dots',
 		accent: '--accent-magenta',
-		liveUrl: '',
+		liveUrl: 'https://oreos-cafe.vercel.app/',
 		repoUrl: 'https://github.com/yeahoreo/oreos-cafe',
 		slides: [
-			{ label: 'menu & ordering flow', caption: 'inter typography, simple icons, and frosted tinted menus' },
-			{ label: 'backend orders', caption: 'supabase-powered ordering reference used across newer builds' }
+			{ label: 'menu & ordering flow', caption: 'photo cards, search popup, drink popups and a cart that flies in' },
+			{ label: 'checkout & accounts', caption: 'three-step checkout, order history, stamp card and table reservations' },
+			{ label: 'live order tracking', caption: 'placed, preparing, ready, fulfilled, updating in realtime' },
+			{ label: 'admin workspace', caption: 'sales chart, orders, products, reservations and roles' }
 		],
 		sections: [
 			{
 				heading: 'overview',
 				paragraphs: [
-					'a clean cafe website built around inter typography, plain thin icons, and frosted glass menu panels with subtle backdrop blur.',
-					'backed by supabase for ordering, it also served as the design and workflow reference for roamly.'
+					'the first site i ever made, built from scratch to learn web development. it started as what if a cafe site looked like an apple app, and grew into real accounts, a proper checkout, live order tracking and an admin workspace to run the whole cafe.',
+					'plain html, css and js with no frameworks and no build step. it later became the design and workflow reference for roamly.'
+				]
+			},
+			{
+				heading: 'the look',
+				items: [
+					'apple-style glass ui: frosted nav, blurred panels, springy animations and a nav pill with a sliding highlight',
+					'six themes (paper, espresso, snow, midnight, forest, wine) plus accent colors, system mode and a text size slider',
+					'performance mode that turns off blur and glass, and switches on by itself on low-end devices',
+					'installable pwa that opens offline'
+				]
+			},
+			{
+				heading: 'ordering & accounts',
+				items: [
+					'menu stored in the database, so drinks can be added or removed without touching code',
+					'search popup (ctrl k or /), favorites, and drink popups with sizes, add-ons and share links',
+					'multi-step checkout for pickup or delivery; no card details are ever collected',
+					'email and google login, order history, saved drinks, one-tap reorder, table reservations and a stamp card',
+					'live order tracking straight from the database, with no fake timers'
+				]
+			},
+			{
+				heading: 'admin workspace',
+				paragraphs: [
+					'a separate staff-only login that checks your role. admins get an overview with a weekly sales chart and low-stock watch, and can manage orders, products, reservations and who else is an admin. status changes show up on the customer screen instantly.'
+				]
+			},
+			{
+				heading: 'how it works',
+				paragraphs: [
+					'supabase handles the database, auth and realtime. orders are created by a place_order database function that looks up real prices, adds the delivery fee, checks stock and saves the order, so prices cannot be faked from the browser console.',
+					'row level security is on for every table: customers only see their own data, only admins can edit products and statuses, and nobody can change their own role. login uses the pkce flow so it does not clash with hash routing.'
 				]
 			}
 		]
