@@ -6,5 +6,8 @@ export const sky = $state({
 	camX: 0, // how far the camera has drifted, in px; the stars follow at their own depths
 	camY: 0,
 	flood: null, // a css colour while a landing is covering the screen
-	landing: false
+	landing: false,
+	bhX: 0, // the hidden black hole, in viewport px
+	bhY: 0,
+	bhOn: 0 // 0..1, how present it is (0 until the full system is open)
 });

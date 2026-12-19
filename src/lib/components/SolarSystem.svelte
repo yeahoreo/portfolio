@@ -9,14 +9,33 @@
 	let { projects = [], explore = true, fill = false, onexplore = null } = $props();
 
 	const RATIO = 0.52; // orbit height / width in the full view, a gentle tilt
+	// everything below is computed from how many projects there are, so adding one to
+	// site.js just adds another planet on a new outer orbit and the system grows to fit
 	const SIZES = [34, 40, 36, 30];
-	const RADII = [0.36, 0.54, 0.73, 0.92]; // full view, fraction of reach
-	const AMBIENT = [19, 30, 39.5, 47]; // home view, in vmin, matches the cookie rings
-	const PERIODS = [70, 96, 128, 170]; // seconds per lap
-	const START = [-0.9, 2.5, 0.35, 4.1];
+	const PALETTE = ['--accent-gold', '--accent-sage', '--accent-sky', '--accent-clay', '--accent-rose', '--accent-mint', '--accent-amber', '--accent-lilac'];
+	const t01 = (i) => (projects.length > 1 ? i / (projects.length - 1) : 0.5);
+	const radFrac = (i) => lerp(0.34, 0.92, t01(i)); // full view, fraction of reach
+	const ambFrac = (i) => lerp(19, 47, t01(i)); // home view, in vmin, matches the cookie rings
+	const periodOf = (i) => lerp(70, 170, t01(i)); // seconds per lap, outer planets are slower
+	const startOf = (i) => -0.9 + i * 2.39996; // golden angle, so any count spreads out
+	const accentOf = (p, i) => p?.accent ?? PALETTE[i % PALETTE.length];
+
+	// a stable look for projects that do not have a hand-made planet yet
+	const hashOf = (str) => {
+		let h = 0;
+		for (const c of str) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+		return h;
+	};
+	const KINDS = { 'akkas-collection': 'gem', roamly: 'ring', atmos: 'clouds', 'oreos-cafe': 'cookie' };
+	const kindOf = (p) => KINDS[p.slug] ?? ['bands', 'ring', 'clouds', 'dots'][hashOf(p.slug) % 4];
+	const moonsOf = (p) => {
+		if (MOONS[p.slug]) return MOONS[p.slug];
+		const h = hashOf(p.slug);
+		return h % 3 === 0 ? [] : [{ r: 28 + (h % 5), s: 1.6 + (h % 3) * 0.4, dur: 8 + (h % 9) }];
+	};
 	const INTENT_MS = 1100; // hover this long on the home view to open the system
 	const CARD_W = 288;
-	const K = 1.25; // the full system is bigger than the screen, so there is somewhere to drift
+	const K = $derived(Math.min(1.9, 1.25 + 0.04 * Math.max(0, projects.length - 4))); // bigger than the screen so there is somewhere to drift, and more so with more planets
 
 	// halftone shading: a hex grid of dots that grow toward the unlit side of each planet,
 	// the same dot language as the nebula. light comes from the upper left.
@@ -56,7 +75,7 @@
 	let H = $state(0);
 	let cardH = $state(150);
 	let e = $state(explore ? 1 : 0); // eased 0..1 blend between the two layouts
-	let angles = $state(projects.map((_, i) => START[i % START.length]));
+	let angles = $state(projects.map((_, i) => startOf(i)));
 	let active = $state(-1);
 	let lastShown = $state(0);
 	let glide = $state(false);
@@ -67,6 +86,7 @@
 	let landTimers = [];
 	let near = $state(projects.map(() => 0)); // 0..1, how close the ship is to each planet
 	let dist = $state(projects.map(() => 999));
+	let sNear = $state([0, 0]); // how close the ship is to the two hidden things
 	let sceneEl;
 	let drag = null;
 	let vel = { x: 0, y: 0 };
@@ -82,9 +102,9 @@
 	const cx = $derived(lerp(W - 24 * v, W / 2, e) + cam.x * e);
 	const cy = $derived(H / 2 + cam.y * e);
 	const ratio = $derived(lerp(1, RATIO, e));
-	const erx = (i) => reach * K * RADII[i % 4]; // orbit radius in the full view
-	const rx = (i) => lerp(AMBIENT[i % 4] * v, erx(i), e);
-	const worldR = $derived(reach * K * RADII[3]);
+	const erx = (i) => reach * K * radFrac(i); // orbit radius in the full view
+	const rx = (i) => lerp(ambFrac(i) * v, erx(i), e);
+	const worldR = $derived(reach * K * radFrac(Math.max(0, projects.length - 1)));
 	const msc = $derived(150 / (2 * worldR * 1.08)); // mini-map scale
 	const mapH = 150 * RATIO;
 	const limX = $derived(worldR * 0.8);
@@ -96,6 +116,12 @@
 	const sizeOf = (i) => SIZES[i % 4] * lerp(0.72, 1, e);
 	const sunSize = $derived(lerp(21 * v, 104, e));
 	const beltR = $derived((rx(1) + rx(2)) / 2);
+
+	// two things to find if you drift far enough: a black hole and a ringed giant
+	const bhW = $derived({ x: -0.95 * worldR, y: -0.62 * worldR * RATIO });
+	const jbW = $derived({ x: 1.0 * worldR, y: 0.5 * worldR * RATIO });
+	const bhS = $derived({ x: cx + bhW.x * e, y: cy + bhW.y * e });
+	const jbS = $derived({ x: cx + jbW.x * e, y: cy + jbW.y * e });
 
 	const shown = $derived(active >= 0 ? active : lastShown);
 
@@ -188,7 +214,7 @@
 		lastShown = i;
 		flyTo(i);
 		landScale = (Math.hypot(W, H) * 1.35) / sizeOf(i);
-		const accent = projects[i].accent;
+		const accent = accentOf(projects[i], i);
 		landTimers = [
 			setTimeout(() => (sky.flood = `color-mix(in srgb, var(${accent}) 90%, var(--surface-0))`), 650),
 			setTimeout(() => goto(href), 1080)
@@ -258,7 +284,7 @@
 				if (W > 0 && !document.hidden) {
 					speed += ((active >= 0 ? 0 : 1) - speed) * (1 - Math.exp(-dt / 0.4));
 					for (let i = 0; i < angles.length; i++) {
-						angles[i] += ((Math.PI * 2) / PERIODS[i % 4]) * speed * dt;
+						angles[i] += ((Math.PI * 2) / periodOf(i)) * speed * dt;
 					}
 
 					// camera: drag follows the hand, letting go coasts, a flight eases in
@@ -294,6 +320,18 @@
 							near[i] += (t - near[i]) * (1 - Math.exp(-dt / 0.2));
 							dist[i] = d;
 						}
+
+						// tell the sky where the black hole is, and wake the captions as the ship nears
+						sky.bhX = r.left + bhS.x;
+						sky.bhY = r.top + bhS.y;
+						const base = Math.max(0, Math.min(1, (e - 0.88) / 0.12));
+						sky.bhOn = landing >= 0 ? Math.max(0, Math.min(base, sky.bhOn - dt * 3)) : base;
+						const spots = [bhS, jbS];
+						for (let k = 0; k < 2; k++) {
+							const d = Math.hypot(spots[k].x - mx, spots[k].y - my);
+							const tgt = explore && !dragging && ptr.inside ? Math.max(0, 1 - d / (k ? 240 : 200)) : 0;
+							sNear[k] += (tgt - sNear[k]) * (1 - Math.exp(-dt / 0.25));
+						}
 					}
 
 					// the layout always travels from where it is toward where it should be
@@ -318,6 +356,7 @@
 			sky.zoom = 0;
 			sky.camX = 0;
 			sky.camY = 0;
+			sky.bhOn = 0;
 			window.removeEventListener('pointermove', onPtr);
 			document.removeEventListener('pointerleave', onOut);
 			window.removeEventListener('keydown', onKey, true);
@@ -348,7 +387,7 @@
 				ry={rx(i) * ratio}
 				pathLength="1"
 				style:--d="{0.15 + i * 0.18}s"
-				style:--planet="var({project.accent})"
+				style:--planet="var({accentOf(project, i)})"
 			/>
 		{/each}
 		<!-- a ring of fine dots drifting between the middle orbits -->
@@ -363,6 +402,29 @@
 		</svg>
 	</div>
 
+	<!-- far off: a giant with huge rings. the black hole itself is drawn by the sky -->
+	<div class="secret jb" style:left="{jbS.x}px" style:top="{jbS.y}px" style:--vis={e * e} aria-hidden="true">
+		<svg viewBox="-170 -50 340 100">
+			<g transform="rotate(-14)">
+				{#each [0, 1, 2, 3, 5, 6, 8, 9] as k (k)}
+					<ellipse class="jr" class:dash={k % 3 === 1} cx="0" cy="0" rx={50 + k * 12} ry={(50 + k * 12) * 0.27} />
+				{/each}
+			</g>
+			<circle class="jd" r="15" />
+			<path class="jmark" d="M-14.4 -4H14.4M-13.7 5H13.7" />
+		</svg>
+		<div class="cap jbcap" style:opacity={sNear[1]}>
+			<p class="t">j1407b</p>
+			<p class="b">a giant planet wearing rings roughly 200x bigger than saturn's. found by watching a star flicker.</p>
+		</div>
+	</div>
+	<div class="secret bh" style:left="{bhS.x}px" style:top="{bhS.y}px" style:--vis={e * e} aria-hidden="true">
+		<div class="cap bhcap" style:opacity={sNear[0]}>
+			<p class="t">black hole</p>
+			<p class="b">nothing gets out, not even light. i have been into these since i was a kid.</p>
+		</div>
+	</div>
+
 	<!-- grab anywhere that is not a planet to drift -->
 	<div
 		class="drag"
@@ -375,6 +437,7 @@
 	></div>
 
 	{#each projects as project, i (project.slug)}
+		{@const kind = kindOf(project)}
 		<a
 			class="planet"
 			style:--near={near[i]}
@@ -385,7 +448,7 @@
 			href={`/projects/${project.slug}`}
 			aria-label="{project.title}: {project.summary}"
 			style:transform="translate({px(i)}px, {py(i)}px)"
-			style:--planet="var({project.accent})"
+			style:--planet="var({accentOf(project, i)})"
 			style:--size="{sizeOf(i)}px"
 			style:--i={i}
 			onpointerenter={() => enter(i)}
@@ -404,36 +467,39 @@
 					</defs>
 					<circle class="disc" cx="40" cy="40" r="20" />
 					<g clip-path="url(#clip-{project.slug})">
-						{#if project.slug === 'akkas-collection'}
+						{#if kind === 'gem'}
 							<!-- a cut gem: crown, girdle, pavilion -->
 							<path class="mark" d="M20.9 34H59.1M20.9 34L40 59.5L59.1 34M30.5 34L40 59.5L49.5 34M40 34V59.5M30.5 34L35 20.6M49.5 34L45 20.6M40 34L35 20.6M40 34L45 20.6" />
-						{:else if project.slug === 'atmos'}
+						{:else if kind === 'clouds'}
 							<!-- cloud bands drifting at different speeds -->
 							<g class="clouds c1"><path d="M-40 29q10-4 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0" /></g>
 							<g class="clouds c2"><path d="M-40 40q10 4 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0" /></g>
 							<g class="clouds c3"><path d="M-40 51q10-3 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0" /></g>
-						{:else if project.slug === 'oreos-cafe'}
+						{:else if kind === 'cookie'}
 							<!-- the embossed cookie face -->
 							<circle class="emboss" cx="40" cy="40" r="14" />
 							<circle class="emboss fine" cx="40" cy="40" r="9" />
 							<circle cx="40" cy="40" r="4.6" fill="var(--accent-cream)" />
-						{:else}
+						{:else if kind === 'dots'}
+							<circle class="emboss" cx="40" cy="40" r="12" />
+							<circle class="emboss fine" cx="40" cy="40" r="6.5" />
+						{:else if kind === 'bands'}
 							<path class="mark" d="M20.4 36H59.6M21.3 47H58.7" />
 						{/if}
 						{#each SHADE as d, k (k)}
 							<circle class="shade" cx={d.x} cy={d.y} r={d.r} />
 						{/each}
 					</g>
-					{#if project.slug === 'akkas-collection'}
+					{#if kind === 'gem'}
 						<path class="spark" d="M49.5 27v6M46.5 30h6" />
 					{/if}
-					{#if project.slug === 'roamly'}
+					{#if kind === 'ring'}
 						<g transform="rotate(-18 40 40)">
 							<ellipse class="ring-line" cx="40" cy="40" rx="34" ry="9" />
 							<circle class="ringsat" r="1.9" />
 						</g>
 					{/if}
-					{#each MOONS[project.slug] ?? [] as m, k (k)}
+					{#each moonsOf(project) as m, k (k)}
 						<g class="sat" style:animation-duration="{m.dur}s"><circle cx={40 + m.r} cy="40" r={m.s} /></g>
 					{/each}
 					<circle class="wait" cx="40" cy="40" r="28" pathLength="1" />
@@ -457,7 +523,7 @@
 					cx={75 + Math.cos(angles[i]) * erx(i) * msc}
 					cy={mapH / 2 + Math.sin(angles[i]) * erx(i) * msc * RATIO}
 					r="2.6"
-					style:--planet="var({project.accent})"
+					style:--planet="var({accentOf(project, i)})"
 				/>
 				<circle
 					class="mh"
@@ -487,7 +553,7 @@
 		class:show={explore && active >= 0}
 		style:transform="translate({card.x}px, {card.y}px)"
 		style:transition={glide ? undefined : 'opacity 0.3s ease, border-color 0.4s ease'}
-		style:--planet="var({projects[shown]?.accent ?? '--accent-cream'})"
+		style:--planet="var({accentOf(projects[shown], shown)})"
 		bind:clientHeight={cardH}
 		aria-hidden="true"
 	>
@@ -887,6 +953,86 @@
 		opacity: 1;
 		translate: -50% 0;
 		transition-delay: 1s;
+	}
+
+	.secret {
+		position: absolute;
+		width: 0;
+		height: 0;
+		opacity: var(--vis, 0);
+		pointer-events: none;
+	}
+
+	.secret svg {
+		position: absolute;
+		left: -170px;
+		top: -50px;
+		width: 340px;
+		height: 100px;
+		overflow: visible;
+	}
+
+	.jr {
+		fill: none;
+		stroke: var(--ink-muted);
+		stroke-width: 1;
+		opacity: 0.55;
+	}
+
+	.jr.dash {
+		stroke-dasharray: 2 5;
+		stroke-linecap: round;
+	}
+
+	.jd {
+		fill: color-mix(in srgb, var(--accent-amber) 85%, var(--surface-0));
+	}
+
+	.jmark {
+		stroke: var(--surface-0);
+		stroke-opacity: 0.3;
+		stroke-width: 1.4;
+		stroke-linecap: round;
+	}
+
+	.cap {
+		position: absolute;
+		width: 15rem;
+		padding: 0.6rem 0.8rem 0.7rem;
+		background: color-mix(in srgb, var(--surface-0) 82%, transparent);
+		border: 1px solid var(--surface-2);
+		font-family: var(--font-mono);
+		transition: opacity 0.3s ease;
+	}
+
+	.bhcap {
+		left: 4.2rem;
+		top: -1.6rem;
+	}
+
+	.jbcap {
+		left: -7.5rem;
+		top: 4.4rem;
+	}
+
+	.cap p {
+		margin: 0;
+	}
+
+	.cap .t {
+		font-size: 0.85rem;
+		color: var(--ink-base);
+		margin-bottom: 0.3rem;
+	}
+
+	.cap .b {
+		font-size: 0.72rem;
+		line-height: 1.55;
+		color: var(--ink-soft);
+	}
+
+	.scene.landing .secret {
+		opacity: 0;
 	}
 
 	/* the landing: the chosen planet swells until it is the whole screen, everything else steps aside */

@@ -157,7 +157,32 @@
 
 				ctx.globalAlpha = alpha;
 				const flame = Math.min(12, speed / 90) + sky.warp * 16;
+
+				// near the black hole the ship is drawn toward it, stretched and dimmed
+				const rx0 = x;
+				const ry0 = y;
+				const a0 = ang;
+				const scale0 = scale;
+				if (sky.bhOn > 0.5) {
+					const dx = sky.bhX - x;
+					const dy = sky.bhY - y;
+					const d = Math.hypot(dx, dy);
+					if (d < 190) {
+						const f = 1 - d / 190;
+						x += dx * f * f * 0.42;
+						y += dy * f * f * 0.42;
+						let da = Math.atan2(dy, dx) - ang;
+						da = Math.atan2(Math.sin(da), Math.cos(da));
+						ang += da * f * 0.6;
+						scale = scale * (1 - f * 0.35);
+						ctx.globalAlpha = alpha * (1 - f * 0.45);
+					}
+				}
 				ship(flame);
+				x = rx0;
+				y = ry0;
+				ang = a0;
+				scale = scale0;
 				ctx.globalAlpha = 1;
 			} else {
 				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

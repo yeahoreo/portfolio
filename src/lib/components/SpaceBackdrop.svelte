@@ -18,7 +18,8 @@
 			muted: tok('--ink-muted'),
 			cream: tok('--accent-cream'),
 			sky: tok('--accent-sky'),
-			clay: tok('--accent-clay')
+			clay: tok('--accent-clay'),
+			bg: tok('--surface-0')
 		};
 
 		let W = 0;
@@ -211,6 +212,10 @@
 			const oy = (sy - 0.5) * 2;
 			const mcx = W / 2;
 			const mcy = H / 2;
+			const bhOn = sky.bhOn;
+			const bx = sky.bhX;
+			const by = sky.bhY;
+			const RS = 24; // event horizon radius
 
 			// nebula drifts the least
 			if (neb) {
@@ -235,6 +240,21 @@
 					let y = -PAD + wrap(st.y * (H + PAD * 2) - oy * L.depth + sky.camY * L.cam, H + PAD * 2);
 					x = mcx + (x - mcx) * s;
 					y = mcy + (y - mcy) * s;
+
+					// gravitational lensing: stars near the black hole are pushed outward, the
+					// ones that fall inside the horizon are gone
+					if (bhOn > 0.01) {
+						const dx = x - bx;
+						const dy = y - by;
+						const d = Math.hypot(dx, dy) || 1;
+						if (d < RS * 0.95 * bhOn) continue;
+						if (d < 560) {
+							const rE = 44 * bhOn;
+							const d2 = 0.5 * (d + Math.sqrt(d * d + 4 * rE * rE));
+							x = bx + (dx / d) * d2;
+							y = by + (dy / d) * d2;
+						}
+					}
 
 					let prox = 0;
 					if (li > 0 && influence > 0.01 && w < 0.05) {
@@ -292,6 +312,75 @@
 						}
 					}
 				}
+			}
+
+			// a pulsar, ticking away in the corner of every page
+			{
+				const px0 = W * 0.085 - ox * 9;
+				const py0 = H * 0.24 - oy * 9;
+				const pulse = Math.pow(Math.max(0, Math.sin((t * 2 * Math.PI) / 1.337)), 14);
+				ctx.save();
+				ctx.translate(px0, py0);
+				ctx.rotate(t * 1.9);
+				ctx.strokeStyle = C.cream;
+				ctx.lineCap = 'round';
+				ctx.lineWidth = 1;
+				ctx.globalAlpha = 0.1 + 0.5 * pulse;
+				ctx.beginPath();
+				ctx.moveTo(0, -9);
+				ctx.lineTo(0, -56);
+				ctx.moveTo(0, 9);
+				ctx.lineTo(0, 56);
+				ctx.stroke();
+				ctx.restore();
+				ctx.globalAlpha = 0.18;
+				ctx.strokeStyle = C.soft;
+				ctx.beginPath();
+				ctx.arc(px0, py0, 6.5, 0, 6.283);
+				ctx.stroke();
+				ctx.globalAlpha = 0.4 + 0.6 * pulse;
+				ctx.fillStyle = C.strong;
+				ctx.beginPath();
+				ctx.arc(px0, py0, 1.5 + 1.5 * pulse, 0, 6.283);
+				ctx.fill();
+			}
+
+			// the black hole you can drift to: a dotted accretion disc, a thin photon ring
+			if (bhOn > 0.01) {
+				const ringDots = (rMul, count, speed, back) => {
+					const tilt = -0.3;
+					for (let k = 0; k < count; k++) {
+						const ang = (k / count) * 6.283 + t * speed;
+						const isBack = Math.sin(ang) < 0;
+						if (isBack !== back) continue;
+						const ex = Math.cos(ang) * RS * rMul;
+						const ey = Math.sin(ang) * RS * rMul * 0.26;
+						const rx = bx + ex * Math.cos(tilt) - ey * Math.sin(tilt);
+						const ry = by + ex * Math.sin(tilt) + ey * Math.cos(tilt);
+						if (back && Math.hypot(rx - bx, ry - by) < RS) continue;
+						const bright = 0.5 + 0.5 * Math.cos(ang - 0.7); // one side of the disc is brighter
+						ctx.globalAlpha = bhOn * (0.18 + 0.7 * bright);
+						ctx.fillStyle = bright > 0.55 ? C.cream : C.clay;
+						ctx.beginPath();
+						ctx.arc(rx, ry, 0.8 + 1 * bright, 0, 6.283);
+						ctx.fill();
+					}
+				};
+				ringDots(3.3, 130, 0.35, true);
+				ringDots(2.2, 80, 0.55, true);
+				ctx.globalAlpha = bhOn;
+				ctx.fillStyle = C.bg;
+				ctx.beginPath();
+				ctx.arc(bx, by, RS, 0, 6.283);
+				ctx.fill();
+				ctx.globalAlpha = bhOn * 0.9;
+				ctx.strokeStyle = C.cream;
+				ctx.lineWidth = 1.4;
+				ctx.beginPath();
+				ctx.arc(bx, by, RS * 1.12, 0, 6.283);
+				ctx.stroke();
+				ringDots(3.3, 130, 0.35, false);
+				ringDots(2.2, 80, 0.55, false);
 			}
 
 			// shooting star
