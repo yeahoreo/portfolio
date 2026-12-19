@@ -15,6 +15,7 @@
 	const START = [-0.9, 2.5, 0.35, 4.1];
 	const INTENT_MS = 1100; // hover this long on the home view to open the system
 	const CARD_W = 288;
+	const K = 1.25; // the full system is bigger than the screen, so there is somewhere to drift
 
 	// halftone shading: a hex grid of dots that grow toward the unlit side of each planet,
 	// the same dot language as the nebula. light comes from the upper left.
@@ -58,6 +59,15 @@
 	let active = $state(-1);
 	let lastShown = $state(0);
 	let glide = $state(false);
+	let cam = $state({ x: 0, y: 0 }); // camera drift in px
+	let dragging = $state(false);
+	let near = $state(projects.map(() => 0)); // 0..1, how close the ship is to each planet
+	let dist = $state(projects.map(() => 999));
+	let sceneEl;
+	let drag = null;
+	let vel = { x: 0, y: 0 };
+	let flight = null; // { i } follow a planet, or { x, y } go to a spot
+	const ptr = { x: -999, y: -999, inside: false };
 	let glideTimer = 0;
 	let reduced = $state(false);
 
@@ -65,10 +75,18 @@
 
 	const v = $derived(Math.min(W, H) / 100);
 	const reach = $derived(Math.max(120, Math.min(W / 2 - 70, (H / 2 - 56) / RATIO)));
-	const cx = $derived(lerp(W - 24 * v, W / 2, e));
-	const cy = $derived(H / 2);
+	const cx = $derived(lerp(W - 24 * v, W / 2, e) + cam.x * e);
+	const cy = $derived(H / 2 + cam.y * e);
 	const ratio = $derived(lerp(1, RATIO, e));
-	const rx = (i) => lerp(AMBIENT[i % 4] * v, reach * RADII[i % 4], e);
+	const erx = (i) => reach * K * RADII[i % 4]; // orbit radius in the full view
+	const rx = (i) => lerp(AMBIENT[i % 4] * v, erx(i), e);
+	const worldR = $derived(reach * K * RADII[3]);
+	const msc = $derived(150 / (2 * worldR * 1.08)); // mini-map scale
+	const mapH = 150 * RATIO;
+	const limX = $derived(worldR * 0.8);
+	const limY = $derived(worldR * RATIO * 0.8);
+	const clampX = (x) => Math.max(-limX, Math.min(limX, x));
+	const clampY = (y) => Math.max(-limY, Math.min(limY, y));
 	const px = (i) => cx + Math.cos(angles[i]) * rx(i);
 	const py = (i) => cy + Math.sin(angles[i]) * rx(i) * ratio;
 	const sizeOf = (i) => SIZES[i % 4] * lerp(0.72, 1, e);
@@ -88,7 +106,48 @@
 		return { x: left, y: top };
 	});
 
+	function flyTo(i) {
+		flight = { i };
+		vel = { x: 0, y: 0 };
+	}
+
+	function down(ev) {
+		if (!explore) return;
+		drag = { x: ev.clientX, y: ev.clientY, t: performance.now() };
+		dragging = true;
+		flight = null;
+		vel = { x: 0, y: 0 };
+		active = -1;
+		ev.currentTarget.setPointerCapture(ev.pointerId);
+	}
+
+	function move(ev) {
+		if (!drag) return;
+		const now = performance.now();
+		const dt = Math.max(1, now - drag.t) / 1000;
+		const dx = ev.clientX - drag.x;
+		const dy = ev.clientY - drag.y;
+		cam.x = clampX(cam.x + dx);
+		cam.y = clampY(cam.y + dy);
+		vel = { x: vel.x * 0.4 + (dx / dt) * 0.6, y: vel.y * 0.4 + (dy / dt) * 0.6 };
+		drag = { x: ev.clientX, y: ev.clientY, t: now };
+	}
+
+	function up() {
+		drag = null;
+		dragging = false;
+	}
+
+	function mapClick(ev) {
+		const r = ev.currentTarget.getBoundingClientRect();
+		const wx = ((ev.clientX - r.left) / r.width - 0.5) * 150 / msc;
+		const wy = ((ev.clientY - r.top) / r.height - 0.5) * mapH / msc;
+		flight = { x: clampX(-wx), y: clampY(-wy) };
+		vel = { x: 0, y: 0 };
+	}
+
 	function enter(i) {
+		if (dragging) return;
 		// the card only travels when it is already showing and you move to another planet;
 		// otherwise it just appears where it belongs
 		if (explore && active >= 0 && active !== i) {
@@ -124,6 +183,8 @@
 
 	$effect(() => {
 		sky.zoom = e;
+		sky.camX = cam.x * e;
+		sky.camY = cam.y * e;
 	});
 
 	// reduced motion: no drifting, and the layouts swap without travelling
@@ -134,6 +195,15 @@
 	onMount(() => {
 		reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 		sky.ship = true;
+
+		const onPtr = (ev) => {
+			ptr.x = ev.clientX;
+			ptr.y = ev.clientY;
+			ptr.inside = true;
+		};
+		const onOut = () => (ptr.inside = false);
+		window.addEventListener('pointermove', onPtr, { passive: true });
+		document.addEventListener('pointerleave', onOut);
 
 		let id = 0;
 		if (!reduced) {
@@ -149,6 +219,41 @@
 					speed += ((active >= 0 ? 0 : 1) - speed) * (1 - Math.exp(-dt / 0.4));
 					for (let i = 0; i < angles.length; i++) {
 						angles[i] += ((Math.PI * 2) / PERIODS[i % 4]) * speed * dt;
+					}
+
+					// camera: drag follows the hand, letting go coasts, a flight eases in
+					if (!explore) {
+						const k = Math.exp(-dt / 0.35);
+						cam.x *= k;
+						cam.y *= k;
+						flight = null;
+						vel = { x: 0, y: 0 };
+					} else if (!drag) {
+						if (flight) {
+							const tx = flight.i != null ? -Math.cos(angles[flight.i]) * erx(flight.i) : flight.x;
+							const ty = flight.i != null ? -Math.sin(angles[flight.i]) * erx(flight.i) * RATIO : flight.y;
+							const k = 1 - Math.exp(-dt / 0.4);
+							cam.x += (clampX(tx) - cam.x) * k;
+							cam.y += (clampY(ty) - cam.y) * k;
+						} else if (Math.abs(vel.x) + Math.abs(vel.y) > 2) {
+							cam.x = clampX(cam.x + vel.x * dt);
+							cam.y = clampY(cam.y + vel.y * dt);
+							const k = Math.exp(-dt / 0.55);
+							vel = { x: vel.x * k, y: vel.y * k };
+						}
+					}
+
+					// the scan: planets wake up as the ship gets close
+					if (sceneEl) {
+						const r = sceneEl.getBoundingClientRect();
+						const mx = ptr.x - r.left;
+						const my = ptr.y - r.top;
+						for (let i = 0; i < near.length; i++) {
+							const d = Math.hypot(px(i) - mx, py(i) - my);
+							const t = explore && !dragging && ptr.inside ? Math.max(0, 1 - d / 230) : 0;
+							near[i] += (t - near[i]) * (1 - Math.exp(-dt / 0.2));
+							dist[i] = d;
+						}
 					}
 
 					// the layout always travels from where it is toward where it should be
@@ -171,6 +276,10 @@
 			clearTimeout(glideTimer);
 			sky.ship = false;
 			sky.zoom = 0;
+			sky.camX = 0;
+			sky.camY = 0;
+			window.removeEventListener('pointermove', onPtr);
+			document.removeEventListener('pointerleave', onOut);
 		};
 	});
 </script>
@@ -182,6 +291,7 @@
 	class:has-active={active >= 0}
 	bind:clientWidth={W}
 	bind:clientHeight={H}
+	bind:this={sceneEl}
 >
 	<svg class="orbits" width={W} height={H} viewBox="0 0 {W || 1} {H || 1}" aria-hidden="true">
 		{#each projects as project, i (project.slug)}
@@ -209,9 +319,21 @@
 		</svg>
 	</div>
 
+	<!-- grab anywhere that is not a planet to drift -->
+	<div
+		class="drag"
+		class:on={explore}
+		class:grabbing={dragging}
+		onpointerdown={down}
+		onpointermove={move}
+		onpointerup={up}
+		onpointercancel={up}
+	></div>
+
 	{#each projects as project, i (project.slug)}
 		<a
 			class="planet"
+			style:--near={near[i]}
 			class:active={active === i}
 			class:intent={!explore && active === i}
 			href={`/projects/${project.slug}`}
@@ -222,7 +344,10 @@
 			style:--i={i}
 			onpointerenter={() => enter(i)}
 			onpointerleave={() => leave(i)}
-			onfocus={() => enter(i)}
+			onfocus={() => {
+				enter(i);
+				if (explore) flyTo(i);
+			}}
 			onblur={() => leave(i)}
 			onclick={click}
 		>
@@ -266,11 +391,50 @@
 						<g class="sat" style:animation-duration="{m.dur}s"><circle cx={40 + m.r} cy="40" r={m.s} /></g>
 					{/each}
 					<circle class="wait" cx="40" cy="40" r="28" pathLength="1" />
+					<path class="brackets" d="M13 22V13H22M58 13H67V22M67 58V67H58M22 67H13V58" />
 				</svg>
 			</span>
 			<span class="name">{project.title}</span>
+			<span class="scan" aria-hidden="true">range {(Math.max(0, dist[i] - sizeOf(i)) / 380).toFixed(2)} au</span>
 		</a>
 	{/each}
+
+	<div class="map" class:show={explore} onpointerdown={(ev) => ev.stopPropagation()} aria-hidden="true">
+		<svg viewBox="0 0 150 {mapH}" onclick={mapClick} role="presentation">
+			{#each projects as project, i (project.slug)}
+				<ellipse class="mo" cx="75" cy={mapH / 2} rx={erx(i) * msc} ry={erx(i) * msc * RATIO} />
+			{/each}
+			<circle class="ms" cx="75" cy={mapH / 2} r="2.4" />
+			{#each projects as project, i (project.slug)}
+				<circle
+					class="mp"
+					cx={75 + Math.cos(angles[i]) * erx(i) * msc}
+					cy={mapH / 2 + Math.sin(angles[i]) * erx(i) * msc * RATIO}
+					r="2.6"
+					style:--planet="var({project.accent})"
+				/>
+				<circle
+					class="mh"
+					cx={75 + Math.cos(angles[i]) * erx(i) * msc}
+					cy={mapH / 2 + Math.sin(angles[i]) * erx(i) * msc * RATIO}
+					r="8"
+					onclick={(ev) => {
+						ev.stopPropagation();
+						flyTo(i);
+					}}
+					role="presentation"
+				/>
+			{/each}
+			<rect
+				class="view"
+				x={75 + (-cam.x - W / 2) * msc}
+				y={mapH / 2 + (-cam.y - H / 2) * msc}
+				width={W * msc}
+				height={H * msc}
+			/>
+		</svg>
+	</div>
+	<p class="hint" class:show={explore}>drag to drift / double-click to warp</p>
 
 	<div
 		class="card"
@@ -544,6 +708,126 @@
 	.planet:focus-visible .body {
 		outline: 1px solid var(--ink-muted);
 		outline-offset: calc(var(--size) * -0.5 + -0.4rem);
+	}
+
+
+	.drag {
+		position: absolute;
+		inset: 0;
+		touch-action: none;
+	}
+
+	.drag.on {
+		pointer-events: auto;
+	}
+
+	/* the scan: corner brackets close in and a range readout fades up as the ship nears */
+	.brackets {
+		fill: none;
+		stroke: var(--ink-soft);
+		stroke-width: 1.1;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		opacity: calc(var(--near, 0) * 0.9);
+		transform-box: view-box;
+		transform-origin: 40px 40px;
+		scale: calc(1.5 - 0.5 * var(--near, 0));
+	}
+
+	.scan {
+		position: absolute;
+		left: calc(var(--size) * 0.5 + 1rem);
+		top: calc(var(--size) * -0.5 - 0.6rem);
+		white-space: nowrap;
+		font-family: var(--font-mono);
+		font-size: 0.72rem;
+		color: var(--ink-muted);
+		opacity: calc(var(--near, 0) * 1.1);
+		pointer-events: none;
+	}
+
+	.scene:not(.explore) .scan,
+	.scene:not(.explore) .brackets,
+	.planet.active .scan,
+	.planet.active .brackets {
+		opacity: 0;
+	}
+
+	.map {
+		position: absolute;
+		right: 1.5rem;
+		bottom: 1.5rem;
+		z-index: 3;
+		width: 150px;
+		background: color-mix(in srgb, var(--surface-1) 88%, transparent);
+		border: 1px solid var(--surface-2);
+		opacity: 0;
+		translate: 0 0.6rem;
+		pointer-events: none;
+		transition:
+			opacity 0.5s ease,
+			translate 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.map.show {
+		opacity: 1;
+		translate: 0 0;
+		pointer-events: auto;
+		transition-delay: 0.7s;
+	}
+
+	.map svg {
+		display: block;
+		width: 100%;
+		height: auto;
+		overflow: hidden;
+	}
+
+	.mo {
+		fill: none;
+		stroke: var(--surface-2);
+		stroke-width: 0.8;
+	}
+
+	.ms {
+		fill: var(--accent-cream);
+	}
+
+	.mp {
+		fill: var(--planet);
+	}
+
+	.mh {
+		fill: transparent;
+		pointer-events: all;
+	}
+
+	.view {
+		fill: none;
+		stroke: var(--ink-muted);
+		stroke-width: 0.9;
+	}
+
+	.hint {
+		position: absolute;
+		left: 50%;
+		bottom: 1.25rem;
+		margin: 0;
+		translate: -50% 0.5rem;
+		font-family: var(--font-mono);
+		font-size: 0.85rem;
+		color: var(--ink-muted);
+		opacity: 0;
+		pointer-events: none;
+		transition:
+			opacity 0.5s ease,
+			translate 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.hint.show {
+		opacity: 1;
+		translate: -50% 0;
+		transition-delay: 1s;
 	}
 
 	.card {

@@ -2,5 +2,7 @@
 export const sky = $state({
 	zoom: 0, // 0..1, how far the solar system has opened
 	warp: 0, // 0..1, a warp jump in progress
-	ship: false // pages that want the spaceship cursor and warp set this
+	ship: false, // pages that want the spaceship cursor and warp set this
+	camX: 0, // how far the camera has drifted, in px; the stars follow at their own depths
+	camY: 0
 });

@@ -40,7 +40,6 @@
 <button class="back" class:on={explore} inert={!explore} onclick={() => (explore = false)}>
 	<Glyph glyph="<-" /> back
 </button>
-<p class="hint" class:on={explore}>hover a planet, click to open it</p>
 
 <style>
 	.hero {
@@ -119,8 +118,7 @@
 		color: var(--ink-soft);
 	}
 
-	.back,
-	.hint {
+	.back {
 		position: fixed;
 		z-index: 2;
 		font-family: var(--font-mono);
@@ -152,15 +150,6 @@
 		outline-offset: 0.35em;
 	}
 
-	.hint {
-		bottom: 1.75rem;
-		left: 50%;
-		margin: 0;
-		font-size: 0.85rem;
-		color: var(--ink-muted);
-		translate: -50% 0.5rem;
-		pointer-events: none;
-	}
 
 	.back.on {
 		opacity: 1;
@@ -168,11 +157,6 @@
 		transition-delay: 0.5s;
 	}
 
-	.hint.on {
-		opacity: 1;
-		translate: -50% 0;
-		transition-delay: 0.9s;
-	}
 
 	@keyframes rise {
 		from {

@@ -53,17 +53,19 @@
 			return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 		};
 		const fbm = (x, y, s) => vnoise(x, y, s) * 0.55 + vnoise(x * 2, y * 2, s + 1) * 0.3 + vnoise(x * 4, y * 4, s + 2) * 0.15;
+		const wrap = (v, m) => ((v % m) + m) % m;
 		const smooth = (a, b, x) => {
 			const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
 			return t * t * (3 - 2 * t);
 		};
 
 		// ---------- stars: three depths ----------
-		function layer(count, seed, rMin, rMax, depth, lean) {
+		function layer(count, seed, rMin, rMax, depth, lean, cam) {
 			const r = rng(seed);
 			return {
 				depth,
 				lean,
+				cam,
 				stars: Array.from({ length: count }, () => ({
 					x: r(),
 					y: r(),
@@ -74,7 +76,7 @@
 				}))
 			};
 		}
-		const layers = [layer(120, 7, 0.5, 0.95, 5, 0.06), layer(60, 21, 0.8, 1.35, 14, 0.12), layer(26, 33, 1.2, 2, 28, 0.2)];
+		const layers = [layer(120, 7, 0.5, 0.95, 5, 0.06, 0.05), layer(60, 21, 0.8, 1.35, 14, 0.12, 0.13), layer(26, 33, 1.2, 2, 28, 0.2, 0.28)];
 
 		// ---------- the nebula: halftone dots, plus faint outlined far-away planets ----------
 		function buildNebula() {
@@ -214,7 +216,7 @@
 			if (neb) {
 				const s = 1 + 0.05 * z + 0.18 * w;
 				ctx.save();
-				ctx.translate(mcx - ox * 4, mcy - oy * 4);
+				ctx.translate(mcx - ox * 4 + Math.max(-60, Math.min(60, sky.camX * 0.03)), mcy - oy * 4 + Math.max(-60, Math.min(60, sky.camY * 0.03)));
 				ctx.scale(s, s);
 				ctx.drawImage(neb, -neb.width / dpr / 2, -neb.height / dpr / 2, neb.width / dpr, neb.height / dpr);
 				ctx.restore();
@@ -227,8 +229,8 @@
 				const s = 1 + L.lean * z + w * (0.3 + 0.25 * li);
 				ctx.fillStyle = li === 2 ? C.strong : C.soft;
 				for (const st of L.stars) {
-					let x = -PAD + st.x * (W + PAD * 2) - ox * L.depth;
-					let y = -PAD + st.y * (H + PAD * 2) - oy * L.depth;
+					let x = -PAD + wrap(st.x * (W + PAD * 2) - ox * L.depth + sky.camX * L.cam, W + PAD * 2);
+					let y = -PAD + wrap(st.y * (H + PAD * 2) - oy * L.depth + sky.camY * L.cam, H + PAD * 2);
 					x = mcx + (x - mcx) * s;
 					y = mcy + (y - mcy) * s;
 
