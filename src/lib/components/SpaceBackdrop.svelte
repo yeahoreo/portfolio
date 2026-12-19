@@ -1,0 +1,352 @@
+<script>
+	import { onMount } from 'svelte';
+
+	// zoom: 0..1, how far the system has opened (the sky leans in a little as it does)
+	let { zoom = 0 } = $props();
+
+	let canvas;
+
+	onMount(() => {
+		const ctx = canvas.getContext('2d');
+		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const css = getComputedStyle(document.documentElement);
+		const tok = (name) => css.getPropertyValue(name).trim();
+		const C = {
+			soft: tok('--ink-soft'),
+			strong: tok('--ink-strong'),
+			muted: tok('--ink-muted'),
+			cream: tok('--accent-cream'),
+			sky: tok('--accent-sky'),
+			clay: tok('--accent-clay')
+		};
+
+		let W = 0;
+		let H = 0;
+		let dpr = 1;
+		let neb = null; // pre-drawn nebula + far planets
+		const PAD = 40;
+
+		// ---------- deterministic randomness + value noise ----------
+		const rng = (seed) => () => {
+			seed = (seed + 0x6d2b79f5) | 0;
+			let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+			t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+			return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+		};
+		const hash = (i, j, s) => {
+			let h = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(s, 2147483647)) | 0;
+			h = Math.imul(h ^ (h >>> 13), 1274126177);
+			return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+		};
+		const vnoise = (x, y, s) => {
+			const xi = Math.floor(x);
+			const yi = Math.floor(y);
+			const xf = x - xi;
+			const yf = y - yi;
+			const u = xf * xf * (3 - 2 * xf);
+			const v = yf * yf * (3 - 2 * yf);
+			const a = hash(xi, yi, s);
+			const b = hash(xi + 1, yi, s);
+			const c = hash(xi, yi + 1, s);
+			const d = hash(xi + 1, yi + 1, s);
+			return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+		};
+		const fbm = (x, y, s) => vnoise(x, y, s) * 0.55 + vnoise(x * 2, y * 2, s + 1) * 0.3 + vnoise(x * 4, y * 4, s + 2) * 0.15;
+		const smooth = (a, b, x) => {
+			const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+			return t * t * (3 - 2 * t);
+		};
+
+		// ---------- stars: three depths ----------
+		function layer(count, seed, rMin, rMax, depth, lean) {
+			const r = rng(seed);
+			return {
+				depth,
+				lean,
+				stars: Array.from({ length: count }, () => ({
+					x: r(),
+					y: r(),
+					r: rMin + r() * (rMax - rMin),
+					a: 0.18 + r() * 0.5,
+					tw: r() < 0.25 ? 0.5 + r() * 1.2 : 0,
+					ph: r() * 6.28
+				}))
+			};
+		}
+		const layers = [layer(120, 7, 0.5, 0.95, 5, 0.06), layer(60, 21, 0.8, 1.35, 14, 0.12), layer(26, 33, 1.2, 2, 28, 0.2)];
+
+		// ---------- the nebula: halftone dots, plus faint outlined far-away planets ----------
+		function buildNebula() {
+			const nw = W + PAD * 2 + 80;
+			const nh = H + PAD * 2 + 80;
+			neb = document.createElement('canvas');
+			neb.width = nw * dpr;
+			neb.height = nh * dpr;
+			const g = neb.getContext('2d');
+			g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+			const step = 9;
+			const scale = Math.max(nw, nh) / 2.4;
+			for (let y = 0; y < nh; y += step) {
+				for (let x = 0; x < nw; x += step) {
+					const n = fbm(x / scale + 3.1, y / scale + 7.7, 11);
+					const level = smooth(0.5, 0.74, n);
+					if (level < 0.12) continue;
+					const region = vnoise(x / (scale * 1.6), y / (scale * 1.6), 5);
+					g.fillStyle = region < 0.38 ? C.sky : region < 0.64 ? C.cream : C.clay;
+					g.globalAlpha = 0.04 + level * 0.15;
+					g.beginPath();
+					g.arc(x + ((y / step) % 2) * (step / 2), y, 0.5 + level * 1.9, 0, 6.283);
+					g.fill();
+				}
+			}
+
+			// hairline planets in the far distance, drawn like the orbits
+			g.globalAlpha = 0.34;
+			g.strokeStyle = C.muted;
+			g.lineWidth = 1.1;
+			const ox = PAD + 40;
+			const m = Math.min(W, H);
+			const pr = m * 0.15;
+			const pcx = ox + W * 0.13;
+			const pcy = ox + H * 0.8;
+			g.beginPath();
+			g.arc(pcx, pcy, pr, 0, 6.283);
+			g.stroke();
+			for (const f of [-0.35, 0.05, 0.42]) {
+				const yy = pcy + pr * f;
+				const half = Math.sqrt(Math.max(0, pr * pr - (pr * f) ** 2));
+				g.beginPath();
+				g.moveTo(pcx - half, yy);
+				g.lineTo(pcx + half, yy);
+				g.stroke();
+			}
+			g.beginPath();
+			g.ellipse(pcx, pcy, pr * 2, pr * 0.42, -0.32, 0, 6.283);
+			g.stroke();
+
+			const mx = ox + W * 0.88;
+			const my = ox + H * 0.17;
+			const mr = m * 0.045;
+			g.beginPath();
+			g.arc(mx, my, mr, 0, 6.283);
+			g.stroke();
+			g.beginPath();
+			g.arc(mx + mr * 0.35, my - mr * 0.1, mr * 0.78, -1.5, 1.5);
+			g.stroke();
+			g.globalAlpha = 1;
+		}
+
+		// ---------- sizing ----------
+		function resize() {
+			const rect = canvas.getBoundingClientRect();
+			W = Math.max(1, Math.round(rect.width));
+			H = Math.max(1, Math.round(rect.height));
+			dpr = Math.min(2, window.devicePixelRatio || 1);
+			canvas.width = W * dpr;
+			canvas.height = H * dpr;
+			buildNebula();
+			if (reduced) frame(0, 0);
+		}
+
+		// ---------- pointer, eased so the sky never jumps ----------
+		let tx = 0.5;
+		let ty = 0.5;
+		let inside = 0;
+		let sx = 0.5;
+		let sy = 0.5;
+		let influence = 0;
+		let cxs = -999;
+		let cys = -999;
+		let hasPointer = false;
+
+		const onMove = (ev) => {
+			const r = canvas.getBoundingClientRect();
+			const x = ev.clientX - r.left;
+			const y = ev.clientY - r.top;
+			tx = x / r.width;
+			ty = y / r.height;
+			inside = x >= 0 && y >= 0 && x <= r.width && y <= r.height ? 1 : 0;
+			if (!hasPointer) {
+				cxs = x;
+				cys = y;
+				hasPointer = true;
+			}
+		};
+		const onLeave = () => (inside = 0);
+
+		// ---------- one shooting star every so often ----------
+		let shot = null;
+		let nextShot = 3.5;
+
+		function spawnShot() {
+			const r = Math.random;
+			shot = {
+				x: W * (0.45 + r() * 0.55),
+				y: -10 + r() * H * 0.3,
+				vx: -(520 + r() * 220),
+				vy: 280 + r() * 140,
+				age: 0,
+				life: 1.15
+			};
+			nextShot = 14 + r() * 14;
+		}
+
+		// ---------- one frame ----------
+		function frame(t, dt) {
+			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			ctx.clearRect(0, 0, W, H);
+
+			const z = zoom;
+			const ox = (sx - 0.5) * 2; // -1..1
+			const oy = (sy - 0.5) * 2;
+			const mcx = W / 2;
+			const mcy = H / 2;
+
+			// nebula drifts the least
+			if (neb) {
+				const s = 1 + 0.05 * z;
+				ctx.save();
+				ctx.translate(mcx - ox * 4, mcy - oy * 4);
+				ctx.scale(s, s);
+				ctx.drawImage(neb, -neb.width / dpr / 2, -neb.height / dpr / 2, neb.width / dpr, neb.height / dpr);
+				ctx.restore();
+			}
+
+			// stars, nearest layers react to the cursor
+			const near = [];
+			for (let li = 0; li < layers.length; li++) {
+				const L = layers[li];
+				const s = 1 + L.lean * z;
+				ctx.fillStyle = li === 2 ? C.strong : C.soft;
+				for (const st of L.stars) {
+					let x = -PAD + st.x * (W + PAD * 2) - ox * L.depth;
+					let y = -PAD + st.y * (H + PAD * 2) - oy * L.depth;
+					x = mcx + (x - mcx) * s;
+					y = mcy + (y - mcy) * s;
+
+					let prox = 0;
+					if (li > 0 && influence > 0.01) {
+						const dx = x - cxs;
+						const dy = y - cys;
+						const d = Math.hypot(dx, dy) || 1;
+						if (d < 200) {
+							prox = (1 - d / 200) * influence;
+							const push = (1 - d / 130) * (1 - d / 130) * 11 * influence;
+							if (d < 130) {
+								x += (dx / d) * push;
+								y += (dy / d) * push;
+							}
+							near.push({ x, y, p: prox });
+						}
+					}
+
+					let a = st.a;
+					if (st.tw) a *= 0.62 + 0.38 * Math.sin(t * st.tw + st.ph);
+					a = Math.min(1, a * (1 + prox * 1.4));
+					ctx.globalAlpha = a;
+					ctx.beginPath();
+					ctx.arc(x, y, st.r * (1 + prox * 0.6), 0, 6.283);
+					ctx.fill();
+				}
+			}
+
+			// constellation lines wake up between stars near the cursor
+			if (near.length > 1) {
+				ctx.strokeStyle = C.strong;
+				ctx.lineWidth = 0.8;
+				for (let i = 0; i < near.length; i++) {
+					for (let j = i + 1; j < near.length; j++) {
+						const d = Math.hypot(near[i].x - near[j].x, near[i].y - near[j].y);
+						if (d < 150) {
+							ctx.globalAlpha = 0.5 * (1 - d / 150) * Math.min(near[i].p, near[j].p);
+							ctx.beginPath();
+							ctx.moveTo(near[i].x, near[i].y);
+							ctx.lineTo(near[j].x, near[j].y);
+							ctx.stroke();
+						}
+					}
+				}
+			}
+
+			// shooting star
+			if (shot) {
+				shot.age += dt;
+				shot.x += shot.vx * dt;
+				shot.y += shot.vy * dt;
+				const k = shot.age / shot.life;
+				if (k >= 1) shot = null;
+				else {
+					const fade = Math.sin(Math.PI * Math.min(1, k * 1.15));
+					const len = Math.hypot(shot.vx, shot.vy);
+					const ux = shot.vx / len;
+					const uy = shot.vy / len;
+					ctx.strokeStyle = C.strong;
+					ctx.lineCap = 'round';
+					for (let i = 0; i < 16; i++) {
+						const a0 = i * 9;
+						const a1 = (i + 1) * 9;
+						ctx.globalAlpha = fade * 0.75 * (1 - i / 16);
+						ctx.lineWidth = 1.5 * (1 - i / 22);
+						ctx.beginPath();
+						ctx.moveTo(shot.x - ux * a0, shot.y - uy * a0);
+						ctx.lineTo(shot.x - ux * a1, shot.y - uy * a1);
+						ctx.stroke();
+					}
+				}
+			}
+			ctx.globalAlpha = 1;
+		}
+
+		// ---------- loop ----------
+		let id = 0;
+		const ro = new ResizeObserver(resize);
+		ro.observe(canvas);
+		resize();
+
+		if (!reduced) {
+			window.addEventListener('pointermove', onMove, { passive: true });
+			document.addEventListener('pointerleave', onLeave);
+			let last = performance.now();
+			let clock = 0;
+
+			const tick = (now) => {
+				const dt = Math.min(0.05, (now - last) / 1000);
+				last = now;
+				if (!document.hidden && W > 1) {
+					clock += dt;
+					sx += (tx - sx) * (1 - Math.exp(-dt / 0.7));
+					sy += (ty - sy) * (1 - Math.exp(-dt / 0.7));
+					influence += (inside - influence) * (1 - Math.exp(-dt / 0.35));
+					cxs += (tx * W - cxs) * (1 - Math.exp(-dt / 0.09));
+					cys += (ty * H - cys) * (1 - Math.exp(-dt / 0.09));
+					nextShot -= dt;
+					if (!shot && nextShot <= 0) spawnShot();
+					frame(clock, dt);
+				}
+				id = requestAnimationFrame(tick);
+			};
+			id = requestAnimationFrame(tick);
+		}
+
+		return () => {
+			cancelAnimationFrame(id);
+			ro.disconnect();
+			window.removeEventListener('pointermove', onMove);
+			document.removeEventListener('pointerleave', onLeave);
+		};
+	});
+</script>
+
+<canvas bind:this={canvas} aria-hidden="true"></canvas>
+
+<style>
+	canvas {
+		position: absolute;
+		inset: 0;
+		display: block;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+	}
+</style>

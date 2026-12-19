@@ -1,6 +1,7 @@
 <script>
 	import { onMount } from 'svelte';
 	import Glyph from '$lib/components/Glyph.svelte';
+	import SpaceBackdrop from '$lib/components/SpaceBackdrop.svelte';
 
 	// explore=false: small planets riding the cookie rings (home). explore=true: the full
 	// solar system. flipping it glides everything between the two layouts.
@@ -27,34 +28,7 @@
 	let lastShown = $state(0);
 	let reduced = $state(false);
 
-	let farEl;
-	let nearEl;
 	let intentTimer = 0;
-
-	// a calm, fixed starfield
-	function rng(seed) {
-		return () => {
-			seed = (seed + 0x6d2b79f5) | 0;
-			let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-			t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-			return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-		};
-	}
-
-	function makeStars(count, seed, min, max) {
-		const r = rng(seed);
-		return Array.from({ length: count }, () => ({
-			x: r() * 100,
-			y: r() * 100,
-			s: min + r() * (max - min),
-			o: 0.12 + r() * 0.4,
-			tw: r() < 0.22,
-			d: r() * 8
-		}));
-	}
-
-	const far = makeStars(110, 7, 1, 1.8);
-	const near = makeStars(34, 21, 1.6, 2.6);
 
 	const v = $derived(Math.min(W, H) / 100);
 	const reach = $derived(Math.max(120, Math.min(W / 2 - 70, (H / 2 - 56) / RATIO)));
@@ -116,16 +90,6 @@
 	onMount(() => {
 		reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-		let mx = 0;
-		let my = 0;
-		let sx = 0;
-		let sy = 0;
-		const onMove = (ev) => {
-			mx = (ev.clientX / window.innerWidth) * 2 - 1;
-			my = (ev.clientY / window.innerHeight) * 2 - 1;
-		};
-		window.addEventListener('pointermove', onMove, { passive: true });
-
 		let id = 0;
 		if (!reduced) {
 			let speed = 1; // orbit speed, eased toward a stop while something is hovered
@@ -150,11 +114,6 @@
 						e = ease(p);
 					}
 
-					sx += (mx - sx) * (1 - Math.exp(-dt / 0.7));
-					sy += (my - sy) * (1 - Math.exp(-dt / 0.7));
-					const zoom = 1 + 0.1 * e;
-					if (farEl) farEl.style.transform = `translate3d(${sx * -6}px, ${sy * -6}px, 0) scale(${zoom})`;
-					if (nearEl) nearEl.style.transform = `translate3d(${sx * -16}px, ${sy * -16}px, 0) scale(${1 + 0.18 * e})`;
 				}
 				id = requestAnimationFrame(tick);
 			};
@@ -164,7 +123,6 @@
 		return () => {
 			cancelAnimationFrame(id);
 			clearTimeout(intentTimer);
-			window.removeEventListener('pointermove', onMove);
 		};
 	});
 </script>
@@ -177,16 +135,7 @@
 	bind:clientWidth={W}
 	bind:clientHeight={H}
 >
-	<div class="stars far" bind:this={farEl} aria-hidden="true">
-		{#each far as s, i (i)}
-			<span class="star" class:tw={s.tw} style:left="{s.x}%" style:top="{s.y}%" style:width="{s.s}px" style:height="{s.s}px" style:--o={s.o} style:animation-delay="{s.d}s"></span>
-		{/each}
-	</div>
-	<div class="stars near" bind:this={nearEl} aria-hidden="true">
-		{#each near as s, i (i)}
-			<span class="star" class:tw={s.tw} style:left="{s.x}%" style:top="{s.y}%" style:width="{s.s}px" style:height="{s.s}px" style:--o={s.o} style:animation-delay="{s.d}s"></span>
-		{/each}
-	</div>
+	<SpaceBackdrop zoom={e} />
 
 	<svg class="orbits" width={W} height={H} viewBox="0 0 {W || 1} {H || 1}" aria-hidden="true">
 		{#each projects as project, i (project.slug)}
@@ -284,19 +233,6 @@
 		inset: 0;
 		height: auto;
 		z-index: 0;
-	}
-
-	.stars {
-		position: absolute;
-		inset: 0;
-		will-change: transform;
-	}
-
-	.star {
-		position: absolute;
-		border-radius: 50%;
-		background: var(--ink-soft);
-		opacity: var(--o);
 	}
 
 	.orbits {
@@ -563,9 +499,6 @@
 			animation: drift 80s linear infinite;
 		}
 
-		.star.tw {
-			animation: twinkle 7s ease-in-out infinite;
-		}
 	}
 
 	@keyframes draw {
@@ -603,12 +536,6 @@
 	@keyframes drift {
 		to {
 			stroke-dashoffset: -900;
-		}
-	}
-
-	@keyframes twinkle {
-		50% {
-			opacity: calc(var(--o) * 0.3);
 		}
 	}
 </style>
