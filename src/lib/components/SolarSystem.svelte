@@ -1,5 +1,6 @@
 <script>
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import Glyph from '$lib/components/Glyph.svelte';
 	import { sky } from '$lib/sky.svelte.js';
 
@@ -61,6 +62,9 @@
 	let glide = $state(false);
 	let cam = $state({ x: 0, y: 0 }); // camera drift in px
 	let dragging = $state(false);
+	let landing = $state(-1); // index of the planet we are flying into
+	let landScale = $state(40);
+	let landTimers = [];
 	let near = $state(projects.map(() => 0)); // 0..1, how close the ship is to each planet
 	let dist = $state(projects.map(() => 999));
 	let sceneEl;
@@ -112,7 +116,7 @@
 	}
 
 	function down(ev) {
-		if (!explore) return;
+		if (!explore || landing >= 0) return;
 		drag = { x: ev.clientX, y: ev.clientY, t: performance.now() };
 		dragging = true;
 		flight = null;
@@ -147,7 +151,7 @@
 	}
 
 	function enter(i) {
-		if (dragging) return;
+		if (dragging || landing >= 0) return;
 		// the card only travels when it is already showing and you move to another planet;
 		// otherwise it just appears where it belongs
 		if (explore && active >= 0 && active !== i) {
@@ -168,7 +172,35 @@
 		clearTimeout(intentTimer);
 	}
 
-	function click(ev) {
+	function cancelLanding() {
+		landTimers.forEach(clearTimeout);
+		landTimers = [];
+		landing = -1;
+		sky.landing = false;
+		sky.flood = null;
+	}
+
+	function land(i, href) {
+		if (landing >= 0) return;
+		landing = i;
+		sky.landing = true;
+		active = i;
+		lastShown = i;
+		flyTo(i);
+		landScale = (Math.hypot(W, H) * 1.35) / sizeOf(i);
+		const accent = projects[i].accent;
+		landTimers = [
+			setTimeout(() => (sky.flood = `color-mix(in srgb, var(${accent}) 90%, var(--surface-0))`), 650),
+			setTimeout(() => goto(href), 1080)
+		];
+	}
+
+	function click(ev, i) {
+		if (explore && !reduced && ev.button === 0 && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey) {
+			ev.preventDefault();
+			land(i, `/projects/${projects[i].slug}`);
+			return;
+		}
 		if (!explore) {
 			ev.preventDefault();
 			clearTimeout(intentTimer);
@@ -202,6 +234,14 @@
 			ptr.inside = true;
 		};
 		const onOut = () => (ptr.inside = false);
+		const onKey = (ev) => {
+			if (ev.key === 'Escape' && landing >= 0) {
+				ev.stopImmediatePropagation();
+				active = -1;
+				cancelLanding();
+			}
+		};
+		window.addEventListener('keydown', onKey, true);
 		window.addEventListener('pointermove', onPtr, { passive: true });
 		document.addEventListener('pointerleave', onOut);
 
@@ -280,6 +320,9 @@
 			sky.camY = 0;
 			window.removeEventListener('pointermove', onPtr);
 			document.removeEventListener('pointerleave', onOut);
+			window.removeEventListener('keydown', onKey, true);
+			landTimers.forEach(clearTimeout);
+			sky.landing = false;
 		};
 	});
 </script>
@@ -289,6 +332,7 @@
 	class:fill
 	class:explore
 	class:has-active={active >= 0}
+	class:landing={landing >= 0}
 	bind:clientWidth={W}
 	bind:clientHeight={H}
 	bind:this={sceneEl}
@@ -334,7 +378,9 @@
 		<a
 			class="planet"
 			style:--near={near[i]}
+			style:--land={landScale}
 			class:active={active === i}
+			class:land={landing === i}
 			class:intent={!explore && active === i}
 			href={`/projects/${project.slug}`}
 			aria-label="{project.title}: {project.summary}"
@@ -349,7 +395,7 @@
 				if (explore) flyTo(i);
 			}}
 			onblur={() => leave(i)}
-			onclick={click}
+			onclick={(ev) => click(ev, i)}
 		>
 			<span class="body">
 				<svg viewBox="0 0 80 80" fill="none" aria-hidden="true">
@@ -486,6 +532,19 @@
 		stroke-dashoffset: 1;
 		animation: draw 1.8s var(--d) cubic-bezier(0.22, 1, 0.36, 1) forwards;
 		transition: stroke 0.5s ease;
+	}
+
+	/* in the open system the rings and names have to read clearly */
+	.scene.explore .orbit {
+		stroke: color-mix(in srgb, var(--ink-muted) 52%, var(--surface-2));
+	}
+
+	.scene.explore.has-active .orbit {
+		stroke: color-mix(in srgb, var(--ink-muted) 28%, var(--surface-2));
+	}
+
+	.scene.explore .name {
+		color: var(--ink-soft);
 	}
 
 	.has-active .orbit {
@@ -828,6 +887,47 @@
 		opacity: 1;
 		translate: -50% 0;
 		transition-delay: 1s;
+	}
+
+	/* the landing: the chosen planet swells until it is the whole screen, everything else steps aside */
+	.planet.land {
+		z-index: 5;
+		will-change: auto; /* keep it crisp as it swells */
+	}
+
+	.scene.landing {
+		overflow: visible;
+	}
+
+	.scene.landing .planet.land .body {
+		scale: var(--land);
+		opacity: 1;
+		transition: scale 1.05s cubic-bezier(0.55, 0.05, 0.85, 0.3);
+	}
+
+	.scene.landing .planet.land .name,
+	.scene.landing .planet.land .scan,
+	.scene.landing .planet.land .brackets {
+		opacity: 0;
+	}
+
+	.scene.landing .planet:not(.land) .body,
+	.scene.landing .planet:not(.land) .name {
+		opacity: 0;
+	}
+
+	.orbits,
+	.sun {
+		transition: opacity 0.4s ease;
+	}
+
+	.scene.landing .orbits,
+	.scene.landing .sun,
+	.scene.landing .map,
+	.scene.landing .hint,
+	.scene.landing .card {
+		opacity: 0;
+		transition: opacity 0.35s ease;
 	}
 
 	.card {

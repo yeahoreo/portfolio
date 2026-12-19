@@ -4,5 +4,7 @@ export const sky = $state({
 	warp: 0, // 0..1, a warp jump in progress
 	ship: false, // pages that want the spaceship cursor and warp set this
 	camX: 0, // how far the camera has drifted, in px; the stars follow at their own depths
-	camY: 0
+	camY: 0,
+	flood: null, // a css colour while a landing is covering the screen
+	landing: false
 });

@@ -5,7 +5,7 @@
 	import '../app.css';
 
 	import { page } from '$app/state';
-	import { beforeNavigate } from '$app/navigation';
+	import { beforeNavigate, afterNavigate } from '$app/navigation';
 	import { fly } from 'svelte/transition';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { siteConfig } from '$lib/data/site.js';
@@ -26,6 +26,11 @@
 			previousPath = currentPath;
 			currentPath = nav.to.url.pathname;
 		}
+	});
+
+	// a planet landing covers the screen in its colour; once the new page is there it melts away
+	afterNavigate(() => {
+		if (sky.flood) setTimeout(() => (sky.flood = null), 180);
 	});
 
 	const isHome = $derived(page.url.pathname === '/');
@@ -72,6 +77,7 @@
 
 <div class="sky" aria-hidden="true"><SpaceBackdrop zoom={sky.zoom} /></div>
 <ShipCursor />
+<div class="flood" class:on={!!sky.flood} style:--c={sky.flood ?? 'transparent'} aria-hidden="true"></div>
 
 <header class:hidden-home={isHome} inert={isHome}>
 	<a class="brand" href="/" aria-label="home">
@@ -105,6 +111,21 @@
 </div>
 
 <style>
+	.flood {
+		position: fixed;
+		inset: 0;
+		z-index: 70;
+		background: var(--c);
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.9s ease 0.05s;
+	}
+
+	.flood.on {
+		opacity: 1;
+		transition: opacity 0.4s ease;
+	}
+
 	.sky {
 		position: fixed;
 		inset: 0;

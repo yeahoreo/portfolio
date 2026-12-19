@@ -218,7 +218,9 @@
 				ctx.save();
 				ctx.translate(mcx - ox * 4 + Math.max(-60, Math.min(60, sky.camX * 0.03)), mcy - oy * 4 + Math.max(-60, Math.min(60, sky.camY * 0.03)));
 				ctx.scale(s, s);
+				ctx.globalAlpha = 1 - 0.68 * z; // quieter once the orbits need to be read
 				ctx.drawImage(neb, -neb.width / dpr / 2, -neb.height / dpr / 2, neb.width / dpr, neb.height / dpr);
+				ctx.globalAlpha = 1;
 				ctx.restore();
 			}
 
