@@ -37,6 +37,10 @@ export const swatches = [
  * Project entries.
  * Replace geometric PlaceholderFrame visuals with real screenshots whenever ready.
  */
+// screenshots live in static/img and are named <slug>-1.jpg, <slug>-2.jpg ...
+// (16:9, around 1600x900). a missing file just shows the placeholder.
+const shot = (slug, n) => `/img/${slug}-${n}.jpg`;
+
 export const projects = [
 	{
 		slug: 'akkas-collection',
@@ -49,10 +53,10 @@ export const projects = [
 		liveUrl: 'https://akkas-collection.vercel.app/',
 		repoUrl: '',
 		slides: [
-			{ label: 'hero & editorial landing', caption: 'rotating video and photo heroes in a champagne-gray and gold palette' },
-			{ label: 'collection catalog', caption: 'filterable rings, necklaces, earrings, bangles, bracelets & bridal sets' },
-			{ label: 'product page & sizing', caption: 'sticky detail panel with indian ring and bangle size picker' },
-			{ label: 'admin dashboard', caption: 'stock value, stock health, products, discounts and hero management' }
+			{ image: shot('akkas-collection', 1), label: 'hero & editorial landing', caption: 'rotating video and photo heroes in a champagne-gray and gold palette' },
+			{ image: shot('akkas-collection', 2), label: 'collection catalog', caption: 'filterable rings, necklaces, earrings, bangles, bracelets & bridal sets' },
+			{ image: shot('akkas-collection', 3), label: 'product page & sizing', caption: 'sticky detail panel with indian ring and bangle size picker' },
+			{ image: shot('akkas-collection', 4), label: 'admin dashboard', caption: 'stock value, stock health, products, discounts and hero management' }
 		],
 		sections: [
 			{
@@ -106,10 +110,10 @@ export const projects = [
 		liveUrl: 'https://roamly-gamma-two.vercel.app',
 		repoUrl: 'https://github.com/yeahoreo/roamly',
 		slides: [
-			{ label: 'full-bleed hero & plan picker', caption: 'dark-first layout with a visiting / traveling switch and destination backdrops' },
-			{ label: 'destination detail view', caption: 'plans, coverage, compatible phones, faq and more-like-this tabs' },
-			{ label: 'slim nav & mega dropdown', caption: 'frosted glass dropdown with a sliding pill and restrained motion blur' },
-			{ label: 'settings', caption: 'themes, accent colors, brand gradient, motion and blur controls' }
+			{ image: shot('roamly', 1), label: 'full-bleed hero & plan picker', caption: 'dark-first layout with a visiting / traveling switch and destination backdrops' },
+			{ image: shot('roamly', 2), label: 'destination detail view', caption: 'plans, coverage, compatible phones, faq and more-like-this tabs' },
+			{ image: shot('roamly', 3), label: 'slim nav & mega dropdown', caption: 'frosted glass dropdown with a sliding pill and restrained motion blur' },
+			{ image: shot('roamly', 4), label: 'settings', caption: 'themes, accent colors, brand gradient, motion and blur controls' }
 		],
 		sections: [
 			{
@@ -151,8 +155,8 @@ export const projects = [
 		liveUrl: '',
 		repoUrl: '',
 		slides: [
-			{ label: 'forecast view', caption: 'apple weather-inspired layout with dimensional temperature type' },
-			{ label: 'glass refraction study', caption: 'refining frosted and liquid glass surfaces on cards' }
+			{ image: shot('atmos', 1), label: 'forecast view', caption: 'apple weather-inspired layout with dimensional temperature type' },
+			{ image: shot('atmos', 2), label: 'glass refraction study', caption: 'refining frosted and liquid glass surfaces on cards' }
 		],
 		sections: [
 			{
@@ -175,10 +179,10 @@ export const projects = [
 		liveUrl: 'https://oreos-cafe.vercel.app/',
 		repoUrl: 'https://github.com/yeahoreo/oreos-cafe',
 		slides: [
-			{ label: 'menu & ordering flow', caption: 'photo cards, search popup, drink popups and a cart that flies in' },
-			{ label: 'checkout & accounts', caption: 'three-step checkout, order history, stamp card and table reservations' },
-			{ label: 'live order tracking', caption: 'placed, preparing, ready, fulfilled, updating in realtime' },
-			{ label: 'admin workspace', caption: 'sales chart, orders, products, reservations and roles' }
+			{ image: shot('oreos-cafe', 1), label: 'menu & ordering flow', caption: 'photo cards, search popup, drink popups and a cart that flies in' },
+			{ image: shot('oreos-cafe', 2), label: 'checkout & accounts', caption: 'three-step checkout, order history, stamp card and table reservations' },
+			{ image: shot('oreos-cafe', 3), label: 'live order tracking', caption: 'placed, preparing, ready, fulfilled, updating in realtime' },
+			{ image: shot('oreos-cafe', 4), label: 'admin workspace', caption: 'sales chart, orders, products, reservations and roles' }
 		],
 		sections: [
 			{

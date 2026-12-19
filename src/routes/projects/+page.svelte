@@ -30,7 +30,7 @@
 		{#each data.projects as project (project.slug)}
 			<a class="card reveal-link" href={`/projects/${project.slug}`}>
 				<div class="thumb">
-					<PlaceholderFrame pattern={project.pattern} accent={project.accent} />
+					<PlaceholderFrame pattern={project.pattern} accent={project.accent} image={project.slides[0]?.image} />
 				</div>
 				<h2 class="reveal-title">{project.title}<Glyph glyph="->" /></h2>
 				<p class="summary">{project.summary}</p>

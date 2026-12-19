@@ -72,6 +72,7 @@
 					<PlaceholderFrame
 						pattern={project.pattern}
 						accent={project.accent}
+						image={slide.image}
 						label={slide.label}
 						sublabel={slide.caption}
 					/>

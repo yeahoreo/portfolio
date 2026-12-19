@@ -635,7 +635,7 @@
 		position: absolute;
 		translate: -50% -50%;
 		pointer-events: none;
-		animation: fade 1s 0.1s both;
+		animation: fade 1s 0.1s backwards;
 	}
 
 	.sun svg {
@@ -698,7 +698,7 @@
 		transition:
 			scale 0.55s cubic-bezier(0.3, 1.4, 0.5, 1),
 			opacity 0.4s ease;
-		animation: appear 0.9s calc(0.45s + var(--i) * 0.14s) cubic-bezier(0.22, 1, 0.36, 1) both;
+		animation: appear 0.9s calc(0.45s + var(--i) * 0.14s) cubic-bezier(0.22, 1, 0.36, 1) backwards;
 	}
 
 	.body svg {
@@ -805,7 +805,7 @@
 		transition:
 			opacity 0.35s ease,
 			color 0.35s ease;
-		animation: fade 0.8s calc(0.9s + var(--i) * 0.14s) both;
+		animation: fade 0.8s calc(0.9s + var(--i) * 0.14s) backwards;
 	}
 
 	.planet.active .body {

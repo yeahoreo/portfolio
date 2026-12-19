@@ -1,5 +1,11 @@
 <script>
-	let { pattern = 'grid', accent = '--accent-cream', label = '', sublabel = '' } = $props();
+	import { onMount } from 'svelte';
+
+	let { pattern = 'grid', accent = '--accent-cream', label = '', sublabel = '', image = '' } = $props();
+
+	// the screenshot is added in the browser only, so the build never tries to crawl a file that is not there yet
+	let mounted = $state(false);
+	onMount(() => (mounted = true));
 </script>
 
 <div class="frame" style:--frame-accent={`var(${accent})`}>
@@ -59,6 +65,10 @@
 			{/each}
 		{/if}
 	</svg>
+	{#if image && mounted}
+		<!-- a real screenshot sits over the placeholder; if the file is missing it removes itself -->
+		<img class="shot" src={image} alt={label} loading="lazy" onerror={(ev) => ev.currentTarget.remove()} />
+	{/if}
 
 	{#if label}
 		<div class="overlay">
@@ -71,6 +81,15 @@
 </div>
 
 <style>
+	.shot {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		display: block;
+	}
+
 	.frame {
 		position: relative;
 		width: 100%;
