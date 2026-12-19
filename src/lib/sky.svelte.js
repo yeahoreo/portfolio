@@ -1,0 +1,6 @@
+// shared state between the page-wide sky, the ship cursor and the pages that use them
+export const sky = $state({
+	zoom: 0, // 0..1, how far the solar system has opened
+	warp: 0, // 0..1, a warp jump in progress
+	ship: false // pages that want the spaceship cursor and warp set this
+});

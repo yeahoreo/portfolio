@@ -12,6 +12,9 @@
 	import BrandMark from '$lib/components/BrandMark.svelte';
 	import SlashArrow from '$lib/components/SlashArrow.svelte';
 	import MetaHead from '$lib/components/MetaHead.svelte';
+	import SpaceBackdrop from '$lib/components/SpaceBackdrop.svelte';
+	import ShipCursor from '$lib/components/ShipCursor.svelte';
+	import { sky } from '$lib/sky.svelte.js';
 
 	let { children } = $props();
 
@@ -67,6 +70,9 @@
 	description={page.error ? page.error.message : page.data.meta?.description}
 />
 
+<div class="sky" aria-hidden="true"><SpaceBackdrop zoom={sky.zoom} /></div>
+<ShipCursor />
+
 <header class:hidden-home={isHome} inert={isHome}>
 	<a class="brand" href="/" aria-label="home">
 		<span class="mark-box"><BrandMark /></span>
@@ -99,6 +105,13 @@
 </div>
 
 <style>
+	.sky {
+		position: fixed;
+		inset: 0;
+		z-index: -1;
+		pointer-events: none;
+	}
+
 	header {
 		height: var(--header-height);
 		padding: 0 var(--gutter-wide);

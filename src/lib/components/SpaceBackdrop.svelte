@@ -1,5 +1,6 @@
 <script>
 	import { onMount } from 'svelte';
+	import { sky } from '$lib/sky.svelte.js';
 
 	// zoom: 0..1, how far the system has opened (the sky leans in a little as it does)
 	let { zoom = 0 } = $props();
@@ -146,7 +147,7 @@
 			canvas.width = W * dpr;
 			canvas.height = H * dpr;
 			buildNebula();
-			if (reduced) frame(0, 0);
+			if (reduced) frame(0, 0, 0);
 		}
 
 		// ---------- pointer, eased so the sky never jumps ----------
@@ -159,6 +160,8 @@
 		let cxs = -999;
 		let cys = -999;
 		let hasPointer = false;
+		let zs = zoom; // eased zoom so changing pages never jerks the sky
+		let warpT = -1;
 
 		const onMove = (ev) => {
 			const r = canvas.getBoundingClientRect();
@@ -174,6 +177,10 @@
 			}
 		};
 		const onLeave = () => (inside = 0);
+		// double-click anywhere on a space page to jump
+		const onDouble = () => {
+			if (sky.ship && warpT < 0) warpT = 0;
+		};
 
 		// ---------- one shooting star every so often ----------
 		let shot = null;
@@ -193,11 +200,11 @@
 		}
 
 		// ---------- one frame ----------
-		function frame(t, dt) {
+		function frame(t, dt, w = 0) {
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 			ctx.clearRect(0, 0, W, H);
 
-			const z = zoom;
+			const z = zs;
 			const ox = (sx - 0.5) * 2; // -1..1
 			const oy = (sy - 0.5) * 2;
 			const mcx = W / 2;
@@ -205,7 +212,7 @@
 
 			// nebula drifts the least
 			if (neb) {
-				const s = 1 + 0.05 * z;
+				const s = 1 + 0.05 * z + 0.18 * w;
 				ctx.save();
 				ctx.translate(mcx - ox * 4, mcy - oy * 4);
 				ctx.scale(s, s);
@@ -217,7 +224,7 @@
 			const near = [];
 			for (let li = 0; li < layers.length; li++) {
 				const L = layers[li];
-				const s = 1 + L.lean * z;
+				const s = 1 + L.lean * z + w * (0.3 + 0.25 * li);
 				ctx.fillStyle = li === 2 ? C.strong : C.soft;
 				for (const st of L.stars) {
 					let x = -PAD + st.x * (W + PAD * 2) - ox * L.depth;
@@ -226,7 +233,7 @@
 					y = mcy + (y - mcy) * s;
 
 					let prox = 0;
-					if (li > 0 && influence > 0.01) {
+					if (li > 0 && influence > 0.01 && w < 0.05) {
 						const dx = x - cxs;
 						const dy = y - cys;
 						const d = Math.hypot(dx, dy) || 1;
@@ -245,6 +252,20 @@
 					if (st.tw) a *= 0.62 + 0.38 * Math.sin(t * st.tw + st.ph);
 					a = Math.min(1, a * (1 + prox * 1.4));
 					ctx.globalAlpha = a;
+					if (w > 0.02) {
+						// warp: stars stretch into streaks pointing at the middle
+						const dx = x - mcx;
+						const dy = y - mcy;
+						const d = Math.hypot(dx, dy) || 1;
+						const len = w * (30 + 95 * (li + 1)) * Math.min(1, d / (Math.min(W, H) * 0.55) + 0.15);
+						ctx.strokeStyle = li === 2 ? C.strong : C.soft;
+						ctx.lineWidth = Math.max(0.8, st.r);
+						ctx.lineCap = 'round';
+						ctx.beginPath();
+						ctx.moveTo(x, y);
+						ctx.lineTo(x - (dx / d) * len, y - (dy / d) * len);
+						ctx.stroke();
+					}
 					ctx.beginPath();
 					ctx.arc(x, y, st.r * (1 + prox * 0.6), 0, 6.283);
 					ctx.fill();
@@ -306,6 +327,7 @@
 
 		if (!reduced) {
 			window.addEventListener('pointermove', onMove, { passive: true });
+			window.addEventListener('dblclick', onDouble);
 			document.addEventListener('pointerleave', onLeave);
 			let last = performance.now();
 			let clock = 0;
@@ -315,6 +337,13 @@
 				last = now;
 				if (!document.hidden && W > 1) {
 					clock += dt;
+					zs += (zoom - zs) * (1 - Math.exp(-dt / 0.5));
+					if (warpT >= 0) {
+						warpT += dt;
+						if (warpT >= 1.15) warpT = -1;
+					}
+					const w = warpT >= 0 ? Math.pow(Math.sin((Math.PI * warpT) / 1.15), 1.4) : 0;
+					sky.warp = w;
 					sx += (tx - sx) * (1 - Math.exp(-dt / 0.7));
 					sy += (ty - sy) * (1 - Math.exp(-dt / 0.7));
 					influence += (inside - influence) * (1 - Math.exp(-dt / 0.35));
@@ -322,7 +351,7 @@
 					cys += (ty * H - cys) * (1 - Math.exp(-dt / 0.09));
 					nextShot -= dt;
 					if (!shot && nextShot <= 0) spawnShot();
-					frame(clock, dt);
+					frame(clock, dt, w);
 				}
 				id = requestAnimationFrame(tick);
 			};
@@ -333,6 +362,7 @@
 			cancelAnimationFrame(id);
 			ro.disconnect();
 			window.removeEventListener('pointermove', onMove);
+			window.removeEventListener('dblclick', onDouble);
 			document.removeEventListener('pointerleave', onLeave);
 		};
 	});

@@ -1,20 +1,51 @@
 <script>
 	import { onMount } from 'svelte';
 	import Glyph from '$lib/components/Glyph.svelte';
-	import SpaceBackdrop from '$lib/components/SpaceBackdrop.svelte';
+	import { sky } from '$lib/sky.svelte.js';
 
 	// explore=false: small planets riding the cookie rings (home). explore=true: the full
 	// solar system. flipping it glides everything between the two layouts.
 	let { projects = [], explore = true, fill = false, onexplore = null } = $props();
 
 	const RATIO = 0.52; // orbit height / width in the full view, a gentle tilt
-	const SIZES = [30, 36, 32, 26];
+	const SIZES = [34, 40, 36, 30];
 	const RADII = [0.36, 0.54, 0.73, 0.92]; // full view, fraction of reach
 	const AMBIENT = [19, 30, 39.5, 47]; // home view, in vmin, matches the cookie rings
 	const PERIODS = [70, 96, 128, 170]; // seconds per lap
 	const START = [-0.9, 2.5, 0.35, 4.1];
 	const INTENT_MS = 1100; // hover this long on the home view to open the system
 	const CARD_W = 288;
+
+	// halftone shading: a hex grid of dots that grow toward the unlit side of each planet,
+	// the same dot language as the nebula. light comes from the upper left.
+	const SHADE = (() => {
+		const out = [];
+		const sp = 3.1;
+		const L = [-0.55, -0.62, 0.56];
+		for (let row = 0; row < 28; row++) {
+			for (let col = 0; col < 28; col++) {
+				const x = 19 + col * sp + (row % 2) * (sp / 2);
+				const y = 19 + row * sp * 0.866;
+				const nx = (x - 40) / 20;
+				const ny = (y - 40) / 20;
+				const d2 = nx * nx + ny * ny;
+				if (d2 > 1.04) continue;
+				const nz = Math.sqrt(Math.max(0, 1 - d2));
+				const lit = nx * L[0] + ny * L[1] + nz * L[2];
+				if (lit < 0.42) out.push({ x, y, r: ((0.42 - lit) / 0.42) * 1.65 + 0.15 });
+			}
+		}
+		return out;
+	})();
+
+	const MOONS = {
+		'akkas-collection': [{ r: 31, s: 2.1, dur: 12 }],
+		atmos: [
+			{ r: 30, s: 1.9, dur: 17 },
+			{ r: 25, s: 1.4, dur: 9 }
+		],
+		'oreos-cafe': [{ r: 31, s: 2.4, dur: 7 }]
+	};
 
 	const lerp = (a, b, t) => a + (b - a) * t;
 	const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -26,6 +57,8 @@
 	let angles = $state(projects.map((_, i) => START[i % START.length]));
 	let active = $state(-1);
 	let lastShown = $state(0);
+	let glide = $state(false);
+	let glideTimer = 0;
 	let reduced = $state(false);
 
 	let intentTimer = 0;
@@ -56,6 +89,13 @@
 	});
 
 	function enter(i) {
+		// the card only travels when it is already showing and you move to another planet;
+		// otherwise it just appears where it belongs
+		if (explore && active >= 0 && active !== i) {
+			glide = true;
+			clearTimeout(glideTimer);
+			glideTimer = setTimeout(() => (glide = false), 800);
+		}
 		active = i;
 		lastShown = i;
 		if (!explore) {
@@ -82,6 +122,10 @@
 		if (explore) clearTimeout(intentTimer);
 	});
 
+	$effect(() => {
+		sky.zoom = e;
+	});
+
 	// reduced motion: no drifting, and the layouts swap without travelling
 	$effect(() => {
 		if (reduced) e = explore ? 1 : 0;
@@ -89,6 +133,7 @@
 
 	onMount(() => {
 		reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		sky.ship = true;
 
 		let id = 0;
 		if (!reduced) {
@@ -123,6 +168,9 @@
 		return () => {
 			cancelAnimationFrame(id);
 			clearTimeout(intentTimer);
+			clearTimeout(glideTimer);
+			sky.ship = false;
+			sky.zoom = 0;
 		};
 	});
 </script>
@@ -135,8 +183,6 @@
 	bind:clientWidth={W}
 	bind:clientHeight={H}
 >
-	<SpaceBackdrop zoom={e} />
-
 	<svg class="orbits" width={W} height={H} viewBox="0 0 {W || 1} {H || 1}" aria-hidden="true">
 		{#each projects as project, i (project.slug)}
 			<ellipse
@@ -182,16 +228,43 @@
 		>
 			<span class="body">
 				<svg viewBox="0 0 80 80" fill="none" aria-hidden="true">
+					<defs>
+						<clipPath id="clip-{project.slug}"><circle cx="40" cy="40" r="20" /></clipPath>
+					</defs>
 					<circle class="disc" cx="40" cy="40" r="20" />
-					{#if i % 4 === 0}
-						<path class="mark" d="M20.4 36H59.6M21.3 47H58.7" />
-					{:else if i % 4 === 1}
-						<ellipse class="ring-line" cx="40" cy="40" rx="34" ry="9" transform="rotate(-18 40 40)" />
-					{:else if i % 4 === 2}
-						<path class="mark" d="M26 32Q40 26 54 32M23 44Q40 38 57 44" />
-					{:else}
-						<g class="sat"><circle cx="72" cy="40" r="3.4" /></g>
+					<g clip-path="url(#clip-{project.slug})">
+						{#if project.slug === 'akkas-collection'}
+							<!-- a cut gem: crown, girdle, pavilion -->
+							<path class="mark" d="M20.9 34H59.1M20.9 34L40 59.5L59.1 34M30.5 34L40 59.5L49.5 34M40 34V59.5M30.5 34L35 20.6M49.5 34L45 20.6M40 34L35 20.6M40 34L45 20.6" />
+						{:else if project.slug === 'atmos'}
+							<!-- cloud bands drifting at different speeds -->
+							<g class="clouds c1"><path d="M-40 29q10-4 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0" /></g>
+							<g class="clouds c2"><path d="M-40 40q10 4 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0" /></g>
+							<g class="clouds c3"><path d="M-40 51q10-3 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0" /></g>
+						{:else if project.slug === 'oreos-cafe'}
+							<!-- the embossed cookie face -->
+							<circle class="emboss" cx="40" cy="40" r="14" />
+							<circle class="emboss fine" cx="40" cy="40" r="9" />
+							<circle cx="40" cy="40" r="4.6" fill="var(--accent-cream)" />
+						{:else}
+							<path class="mark" d="M20.4 36H59.6M21.3 47H58.7" />
+						{/if}
+						{#each SHADE as d, k (k)}
+							<circle class="shade" cx={d.x} cy={d.y} r={d.r} />
+						{/each}
+					</g>
+					{#if project.slug === 'akkas-collection'}
+						<path class="spark" d="M49.5 27v6M46.5 30h6" />
 					{/if}
+					{#if project.slug === 'roamly'}
+						<g transform="rotate(-18 40 40)">
+							<ellipse class="ring-line" cx="40" cy="40" rx="34" ry="9" />
+							<circle class="ringsat" r="1.9" />
+						</g>
+					{/if}
+					{#each MOONS[project.slug] ?? [] as m, k (k)}
+						<g class="sat" style:animation-duration="{m.dur}s"><circle cx={40 + m.r} cy="40" r={m.s} /></g>
+					{/each}
 					<circle class="wait" cx="40" cy="40" r="28" pathLength="1" />
 				</svg>
 			</span>
@@ -203,6 +276,7 @@
 		class="card"
 		class:show={explore && active >= 0}
 		style:transform="translate({card.x}px, {card.y}px)"
+		style:transition={glide ? undefined : 'opacity 0.3s ease, border-color 0.4s ease'}
 		style:--planet="var({projects[shown]?.accent ?? '--accent-cream'})"
 		bind:clientHeight={cardH}
 		aria-hidden="true"
@@ -362,6 +436,46 @@
 		opacity: 0.85;
 	}
 
+	.shade {
+		fill: var(--surface-0);
+		opacity: 0.8;
+	}
+
+	.spark {
+		stroke: var(--accent-cream);
+		stroke-width: 1.1;
+		stroke-linecap: round;
+		transform-box: fill-box;
+		transform-origin: center;
+	}
+
+	.clouds path {
+		fill: none;
+		stroke: var(--surface-0);
+		stroke-opacity: 0.3;
+		stroke-width: 1.5;
+		stroke-linecap: round;
+	}
+
+	.emboss {
+		fill: none;
+		stroke: var(--surface-0);
+		stroke-opacity: 0.45;
+		stroke-width: 1.6;
+		stroke-linecap: round;
+		stroke-dasharray: 0.1 3.3;
+	}
+
+	.emboss.fine {
+		stroke-dasharray: 0.1 2.6;
+	}
+
+	.ringsat {
+		fill: var(--accent-cream);
+		offset-path: path('M6 40a34 9 0 1 0 68 0a34 9 0 1 0 -68 0');
+		offset-rotate: 0deg;
+	}
+
 	.sat circle {
 		fill: var(--accent-cream);
 	}
@@ -495,6 +609,26 @@
 			animation: turn 7s linear infinite;
 		}
 
+		.spark {
+			animation: sparkle 5s ease-in-out infinite;
+		}
+
+		.clouds.c1 {
+			animation: slide 7s linear infinite;
+		}
+
+		.clouds.c2 {
+			animation: slide 11s linear infinite;
+		}
+
+		.clouds.c3 {
+			animation: slide 16s linear infinite;
+		}
+
+		.ringsat {
+			animation: runring 8s linear infinite;
+		}
+
 		.belt {
 			animation: drift 80s linear infinite;
 		}
@@ -524,6 +658,34 @@
 		from {
 			opacity: 0;
 			transform: translateY(0.4rem);
+		}
+	}
+
+	@keyframes slide {
+		to {
+			transform: translateX(40px);
+		}
+	}
+
+	@keyframes sparkle {
+		0%,
+		70%,
+		100% {
+			opacity: 0;
+			transform: scale(0.3) rotate(0deg);
+		}
+		82% {
+			opacity: 1;
+			transform: scale(1) rotate(45deg);
+		}
+	}
+
+	@keyframes runring {
+		from {
+			offset-distance: 0%;
+		}
+		to {
+			offset-distance: 100%;
 		}
 	}
 
