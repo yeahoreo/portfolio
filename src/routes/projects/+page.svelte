@@ -23,7 +23,7 @@
 	</div>
 
 	<div class="orbit-view">
-		<SolarSystem projects={data.projects} />
+		<SolarSystem projects={data.projects} explore />
 	</div>
 
 	<div class="grid">
