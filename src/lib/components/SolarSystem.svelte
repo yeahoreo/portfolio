@@ -234,8 +234,8 @@
 		landScale = (Math.hypot(W, H) * 1.35) / sizeOf(i);
 		const accent = accentOf(projects[i], i);
 		landTimers = [
-			setTimeout(() => (sky.flood = `color-mix(in srgb, var(${accent}) 90%, var(--surface-0))`), 650),
-			setTimeout(() => goto(href), 1080)
+			setTimeout(() => (sky.flood = `color-mix(in srgb, var(${accent}) 90%, var(--surface-0))`), 190),
+			setTimeout(() => goto(href), 420)
 		];
 	}
 
@@ -350,7 +350,7 @@
 						if (flight) {
 							const tx = flight.i != null ? -Math.cos(angles[flight.i]) * erx(flight.i) * zs : flight.x;
 							const ty = flight.i != null ? -Math.sin(angles[flight.i]) * erx(flight.i) * RATIO * zs : flight.y;
-							const k = 1 - Math.exp(-dt / 0.4);
+							const k = 1 - Math.exp(-dt / (landing >= 0 ? 0.1 : 0.4)); // a landing centres the planet quickly
 							cam.x += (clampX(tx) - cam.x) * k;
 							cam.y += (clampY(ty) - cam.y) * k;
 						} else if (Math.abs(vel.x) + Math.abs(vel.y) > 2) {
@@ -1150,7 +1150,7 @@
 	.scene.landing .planet.land .body {
 		scale: var(--land);
 		opacity: 1;
-		transition: scale 1.05s cubic-bezier(0.55, 0.05, 0.85, 0.3);
+		transition: scale 0.42s cubic-bezier(0.45, 0.05, 0.8, 0.35);
 	}
 
 	.scene.landing .planet.land .name,

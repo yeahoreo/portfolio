@@ -5,7 +5,7 @@
 	import '../app.css';
 
 	import { page } from '$app/state';
-	import { beforeNavigate, afterNavigate, onNavigate } from '$app/navigation';
+	import { beforeNavigate, afterNavigate } from '$app/navigation';
 	import { fly } from 'svelte/transition';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { siteConfig } from '$lib/data/site.js';
@@ -29,20 +29,8 @@
 	});
 
 	// a planet landing covers the screen in its colour; once the new page is there it melts away
-	// moving between pages: a black hole opens, the page swaps behind it, it closes again
-	let hole = $state(false);
-
-	onNavigate((nav) => {
-		if (!nav.to || nav.to.url.pathname === nav.from?.url.pathname) return;
-		if (prefersReducedMotion.current || sky.flood || sky.landing) return;
-		hole = true;
-		setTimeout(() => (hole = false), 3000); // never leave it stuck
-		return new Promise((resolve) => setTimeout(resolve, 430));
-	});
-
 	afterNavigate(() => {
 		if (sky.flood) setTimeout(() => (sky.flood = null), 180);
-		if (hole) setTimeout(() => (hole = false), 140);
 	});
 
 	const isHome = $derived(page.url.pathname === '/');
@@ -89,7 +77,6 @@
 
 <div class="sky" aria-hidden="true"><SpaceBackdrop zoom={sky.zoom} /></div>
 <ShipCursor />
-<div class="hole" class:on={hole} aria-hidden="true"></div>
 <div class="flood" class:on={!!sky.flood} style:--c={sky.flood ?? 'transparent'} aria-hidden="true"></div>
 
 <header class:hidden-home={isHome} inert={isHome}>
@@ -124,26 +111,6 @@
 </div>
 
 <style>
-	.hole {
-		--r: 0px;
-		position: fixed;
-		inset: 0;
-		z-index: 65;
-		pointer-events: none;
-		background: radial-gradient(
-			circle at 50% 50%,
-			var(--surface-0) calc(var(--r) - 3px),
-			var(--ink-soft) calc(var(--r) - 3px) var(--r),
-			transparent calc(var(--r) + 0.5px)
-		);
-		transition: --r 0.6s cubic-bezier(0.5, 0, 0.3, 1);
-	}
-
-	.hole.on {
-		--r: 85vmax;
-		transition: --r 0.43s cubic-bezier(0.6, 0, 0.9, 0.4);
-	}
-
 	.flood {
 		position: fixed;
 		inset: 0;
@@ -151,12 +118,12 @@
 		background: var(--c);
 		opacity: 0;
 		pointer-events: none;
-		transition: opacity 0.9s ease 0.05s;
+		transition: opacity 0.6s ease 0.05s;
 	}
 
 	.flood.on {
 		opacity: 1;
-		transition: opacity 0.4s ease;
+		transition: opacity 0.26s ease;
 	}
 
 	.sky {
