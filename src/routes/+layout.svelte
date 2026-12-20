@@ -29,8 +29,15 @@
 	});
 
 	// a planet landing covers the screen in its colour; once the new page is there it melts away
+	// ...and the page arrives as if you came out the other side of the surface: it starts a
+	// little too close and soft, then settles
+	let arriving = $state(false);
 	afterNavigate(() => {
-		if (sky.flood) setTimeout(() => (sky.flood = null), 180);
+		if (sky.flood) {
+			arriving = true;
+			setTimeout(() => (arriving = false), 900);
+			setTimeout(() => (sky.flood = null), 120);
+		}
 	});
 
 	const isHome = $derived(page.url.pathname === '/');
@@ -50,6 +57,7 @@
 		if (prefersReducedMotion.current) {
 			return { duration: 120, x: 0, y: 0 };
 		}
+		if (sky.flood) return { duration: 0 }; // a landing has its own arrival
 
 		const currIdx = sectionIndex(pathname);
 		const prevIdx = sectionIndex(previousPath);
@@ -102,6 +110,7 @@
 	{#key page.url.pathname}
 		<div
 			class="view"
+			class:arrive={arriving}
 			in:fly={spatialFly(page.url.pathname, false)}
 			out:fly={spatialFly(page.url.pathname, true)}
 		>
@@ -118,12 +127,27 @@
 		background: var(--c);
 		opacity: 0;
 		pointer-events: none;
-		transition: opacity 0.6s ease 0.05s;
+		transition: opacity 0.7s ease 0.05s;
 	}
 
 	.flood.on {
 		opacity: 1;
 		transition: opacity 0.26s ease;
+	}
+
+	.view.arrive {
+		animation: arrive 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+	}
+
+	@keyframes arrive {
+		from {
+			opacity: 0;
+			scale: 1.16;
+			filter: blur(14px);
+		}
+		40% {
+			opacity: 1;
+		}
 	}
 
 	.sky {

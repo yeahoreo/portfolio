@@ -88,6 +88,7 @@
 	let earthHot = $state(false);
 	let landing = $state(-1); // index of the planet we are flying into
 	let ls = $state(1); // extra swell of the landing planet, driven by the loop
+	let mb = $state(0); // motion blur in px, peaks when the camera is moving fastest
 	let landStart = 0;
 	let landZ0 = 1;
 	let landFinal = 15;
@@ -219,7 +220,7 @@
 		clearTimeout(intentTimer);
 	}
 
-	const LAND_MS = 950;
+	const LAND_MS = 650;
 	const LAND_ZOOM = 12; // how far the camera pushes in before the planet fills the screen
 
 	function cancelLanding() {
@@ -227,6 +228,7 @@
 		landTimers = [];
 		landing = -1;
 		ls = 1;
+		mb = 0;
 		zt = landZ0; // the camera pulls back out from wherever it got to
 		zAnchor = { x: 0, y: 0 };
 		sky.landing = false;
@@ -248,7 +250,7 @@
 		landFinal = (Math.hypot(W, H) * 1.4) / (SIZES[i % 4] * Math.pow(LAND_ZOOM, 0.6));
 		const accent = accentOf(projects[i], i);
 		landTimers = [
-			setTimeout(() => (sky.flood = `color-mix(in srgb, var(${accent}) 90%, var(--surface-0))`), LAND_MS - 230),
+			setTimeout(() => (sky.flood = `color-mix(in srgb, var(${accent}) 90%, var(--surface-0))`), LAND_MS - 160),
 			setTimeout(() => goto(href), LAND_MS)
 		];
 	}
@@ -353,7 +355,9 @@
 						cam.y *= ratio;
 						const sw = Math.max(0, Math.min(1, (t - 0.45) / 0.55));
 						ls = Math.pow(landFinal, sw * sw * (3 - 2 * sw));
-						sky.dive = 0.8 * Math.max(0, Math.min(1, (t - 0.08) / 0.7));
+						sky.dive = 0.85 * Math.max(0, Math.min(1, (t - 0.05) / 0.6));
+						// the blur follows the speed of the zoom, like a shutter on a fast move
+						mb = 9 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.05)), 1.3);
 					}
 
 					// zoom eases toward its target while the point under the cursor stays where it is
@@ -463,6 +467,7 @@
 	bind:clientHeight={H}
 	bind:this={sceneEl}
 	style:--lod={lod}
+	style:--mb={mb}
 >
 	<svg class="orbits" width={W} height={H} viewBox="0 0 {W || 1} {H || 1}" aria-hidden="true">
 		{#each projects as project, i (project.slug)}
@@ -559,6 +564,7 @@
 			class="planet"
 			style:--near={near[i]}
 			style:--ls={ls}
+			style:--mb={mb}
 			class:active={active === i}
 			class:land={landing === i}
 			class:intent={!explore && active === i}
@@ -1182,6 +1188,14 @@
 		scale: var(--ls);
 		opacity: 1;
 		transition: none; /* the loop drives it every frame */
+		/* motion blur: divided by the scale, because a filter is scaled along with the element */
+		filter: blur(calc(var(--mb, 0) * 0.7px / var(--ls, 1)));
+	}
+
+	.scene.landing .orbits,
+	.scene.landing .sun,
+	.scene.landing .planet:not(.land) .body {
+		filter: blur(calc(var(--mb, 0) * 1px));
 	}
 
 	.scene.landing .planet.land .name,

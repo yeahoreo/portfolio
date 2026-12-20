@@ -231,3 +231,13 @@ export const projects = [
 export function findProject(slug) {
 	return projects.find((item) => item.slug === slug) ?? null;
 }
+
+// the about page text. lowercase on purpose, edit freely.
+export const about = {
+	intro:
+		'hey, i am oreo. i build clean web interfaces, client storefronts and small ui experiments, with a thing for sharp typography, restrained motion and fast static sites.',
+	space: [
+		'i have liked space since i was a kid. black holes, neutron stars, quasi-stars, j1407b, hours of what if videos.',
+		'this whole site is that in a browser: you drift around, the projects are planets, and a few things are hidden out in the dark.'
+	]
+};
