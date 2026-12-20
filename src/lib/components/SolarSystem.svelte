@@ -435,6 +435,7 @@
 			clearTimeout(intentTimer);
 			clearTimeout(glideTimer);
 			sky.ship = false;
+			sky.dive = 0;
 			sky.zoom = 0;
 			sky.camX = 0;
 			sky.camY = 0;

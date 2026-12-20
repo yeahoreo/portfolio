@@ -165,6 +165,8 @@
 		let hasPointer = false;
 		let zs = zoom; // eased zoom so changing pages never jerks the sky
 		let warpT = -1;
+		let diveS = 0; // the landing streaks, eased so they always fade out on their own
+		let zl = sky.zlevel; // the system zoom as the sky sees it, eased too
 
 		const onMove = (ev) => {
 			const r = canvas.getBoundingClientRect();
@@ -236,7 +238,7 @@
 			const near = [];
 			for (let li = 0; li < layers.length; li++) {
 				const L = layers[li];
-				const s = 1 + L.lean * z + w * (0.3 + 0.25 * li) + (sky.zlevel - 1) * L.lean * 1.2;
+				const s = 1 + L.lean * z + w * (0.3 + 0.25 * li) + (zl - 1) * L.lean * 1.2;
 				ctx.fillStyle = li === 2 ? C.strong : C.soft;
 				for (const st of L.stars) {
 					let x = -PAD + wrap(st.x * (W + PAD * 2) - ox * L.depth + sky.camX * L.cam, W + PAD * 2);
@@ -438,7 +440,10 @@
 						warpT += dt;
 						if (warpT >= 1.15) warpT = -1;
 					}
-					const w = Math.max(warpT >= 0 ? Math.pow(Math.sin((Math.PI * warpT) / 1.15), 1.4) : 0, sky.dive);
+					diveS += (sky.dive - diveS) * (1 - Math.exp(-dt / (sky.dive > diveS ? 0.08 : 0.3)));
+					if (diveS < 0.002 && sky.dive === 0) diveS = 0;
+					zl += (sky.zlevel - zl) * (1 - Math.exp(-dt / 0.25));
+					const w = Math.max(warpT >= 0 ? Math.pow(Math.sin((Math.PI * warpT) / 1.15), 1.4) : 0, diveS);
 					sky.warp = w;
 					sx += (tx - sx) * (1 - Math.exp(-dt / 0.7));
 					sy += (ty - sy) * (1 - Math.exp(-dt / 0.7));
