@@ -438,7 +438,7 @@
 						warpT += dt;
 						if (warpT >= 1.15) warpT = -1;
 					}
-					const w = warpT >= 0 ? Math.pow(Math.sin((Math.PI * warpT) / 1.15), 1.4) : 0;
+					const w = Math.max(warpT >= 0 ? Math.pow(Math.sin((Math.PI * warpT) / 1.15), 1.4) : 0, sky.dive);
 					sky.warp = w;
 					sx += (tx - sx) * (1 - Math.exp(-dt / 0.7));
 					sy += (ty - sy) * (1 - Math.exp(-dt / 0.7));

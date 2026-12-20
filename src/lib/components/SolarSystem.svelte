@@ -87,7 +87,10 @@
 	let earthA = $state(1.2);
 	let earthHot = $state(false);
 	let landing = $state(-1); // index of the planet we are flying into
-	let landScale = $state(40);
+	let ls = $state(1); // extra swell of the landing planet, driven by the loop
+	let landStart = 0;
+	let landZ0 = 1;
+	let landFinal = 15;
 	let landTimers = [];
 	let near = $state(projects.map(() => 0)); // 0..1, how close the ship is to each planet
 	let dist = $state(projects.map(() => 999));
@@ -216,11 +219,18 @@
 		clearTimeout(intentTimer);
 	}
 
+	const LAND_MS = 950;
+	const LAND_ZOOM = 12; // how far the camera pushes in before the planet fills the screen
+
 	function cancelLanding() {
 		landTimers.forEach(clearTimeout);
 		landTimers = [];
 		landing = -1;
+		ls = 1;
+		zt = landZ0; // the camera pulls back out from wherever it got to
+		zAnchor = { x: 0, y: 0 };
 		sky.landing = false;
+		sky.dive = 0;
 		sky.flood = null;
 	}
 
@@ -231,11 +241,15 @@
 		active = i;
 		lastShown = i;
 		flyTo(i);
-		landScale = (Math.hypot(W, H) * 1.35) / sizeOf(i);
+		landStart = performance.now();
+		landZ0 = zs;
+		zt = zs;
+		// the size the planet needs to cover the screen once the camera is that close
+		landFinal = (Math.hypot(W, H) * 1.4) / (SIZES[i % 4] * Math.pow(LAND_ZOOM, 0.6));
 		const accent = accentOf(projects[i], i);
 		landTimers = [
-			setTimeout(() => (sky.flood = `color-mix(in srgb, var(${accent}) 90%, var(--surface-0))`), 190),
-			setTimeout(() => goto(href), 420)
+			setTimeout(() => (sky.flood = `color-mix(in srgb, var(${accent}) 90%, var(--surface-0))`), LAND_MS - 230),
+			setTimeout(() => goto(href), LAND_MS)
 		];
 	}
 
@@ -324,6 +338,22 @@
 					earthA += ((Math.PI * 2) / 46) * speed * dt;
 					for (let i = 0; i < angles.length; i++) {
 						angles[i] += ((Math.PI * 2) / periodOf(i)) * speed * dt;
+					}
+
+					// the landing: a camera push-in. exponential zoom keeps the speed feeling constant,
+					// the layers part at different rates, then the planet swells to fill the view
+					if (landing >= 0) {
+						const t = Math.min(1, (performance.now() - landStart) / LAND_MS);
+						const et = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+						const next = landZ0 * Math.pow(LAND_ZOOM / landZ0, et);
+						const ratio = next / zs;
+						zs = next;
+						zt = next;
+						cam.x *= ratio;
+						cam.y *= ratio;
+						const sw = Math.max(0, Math.min(1, (t - 0.45) / 0.55));
+						ls = Math.pow(landFinal, sw * sw * (3 - 2 * sw));
+						sky.dive = 0.8 * Math.max(0, Math.min(1, (t - 0.08) / 0.7));
 					}
 
 					// zoom eases toward its target while the point under the cursor stays where it is
@@ -527,7 +557,7 @@
 		<a
 			class="planet"
 			style:--near={near[i]}
-			style:--land={landScale}
+			style:--ls={ls}
 			class:active={active === i}
 			class:land={landing === i}
 			class:intent={!explore && active === i}
@@ -1148,9 +1178,9 @@
 	}
 
 	.scene.landing .planet.land .body {
-		scale: var(--land);
+		scale: var(--ls);
 		opacity: 1;
-		transition: scale 0.42s cubic-bezier(0.45, 0.05, 0.8, 0.35);
+		transition: none; /* the loop drives it every frame */
 	}
 
 	.scene.landing .planet.land .name,
@@ -1162,6 +1192,7 @@
 	.scene.landing .planet:not(.land) .body,
 	.scene.landing .planet:not(.land) .name {
 		opacity: 0;
+		transition: opacity 0.35s ease 0.3s;
 	}
 
 	.orbits,
@@ -1176,6 +1207,11 @@
 	.scene.landing .card {
 		opacity: 0;
 		transition: opacity 0.35s ease;
+	}
+
+	.scene.landing .orbits,
+	.scene.landing .sun {
+		transition: opacity 0.4s ease 0.3s;
 	}
 
 	/* home: the pale dot near the sun */

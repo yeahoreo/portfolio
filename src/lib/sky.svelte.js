@@ -7,6 +7,7 @@ export const sky = $state({
 	camY: 0,
 	flood: null, // a css colour while a landing is covering the screen
 	landing: false,
+	dive: 0, // 0..1, how hard the stars stream past during a planet landing
 	bhX: 0, // the hidden black hole, in viewport px
 	bhY: 0,
 	bhScale: 1, // the black hole grows and shrinks with the zoom
