@@ -2,7 +2,7 @@ export const siteConfig = {
 	name: 'oreo',
 	tagline: 'hey, i build clean interfaces, client sites, and small web experiments.',
 	url: 'https://oreo-portfolio.syedsarimalisabri5.workers.dev',
-	emailParts: ['hello', 'example.com'],
+	emailParts: ['yeahhoreo', 'gmail.com'],
 	discordHandle: 'yeahoreo',
 	githubUrl: 'https://github.com/yeahoreo',
 	nav: [

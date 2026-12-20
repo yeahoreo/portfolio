@@ -9,5 +9,7 @@ export const sky = $state({
 	landing: false,
 	bhX: 0, // the hidden black hole, in viewport px
 	bhY: 0,
+	bhScale: 1, // the black hole grows and shrinks with the zoom
+	zlevel: 1, // current zoom of the solar system
 	bhOn: 0 // 0..1, how present it is (0 until the full system is open)
 });

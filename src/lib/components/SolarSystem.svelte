@@ -81,6 +81,11 @@
 	let glide = $state(false);
 	let cam = $state({ x: 0, y: 0 }); // camera drift in px
 	let dragging = $state(false);
+	let zs = $state(1); // smoothed zoom, 0.45 .. 3.2
+	let zt = 1; // where the zoom is heading
+	let zAnchor = { x: 0, y: 0 }; // the point under the cursor that should stay put while zooming
+	let earthA = $state(1.2);
+	let earthHot = $state(false);
 	let landing = $state(-1); // index of the planet we are flying into
 	let landScale = $state(40);
 	let landTimers = [];
@@ -103,25 +108,32 @@
 	const cy = $derived(H / 2 + cam.y * e);
 	const ratio = $derived(lerp(1, RATIO, e));
 	const erx = (i) => reach * K * radFrac(i); // orbit radius in the full view
-	const rx = (i) => lerp(ambFrac(i) * v, erx(i), e);
+	const rx = (i) => lerp(ambFrac(i) * v, erx(i) * zs, e);
 	const worldR = $derived(reach * K * radFrac(Math.max(0, projects.length - 1)));
 	const msc = $derived(150 / (2 * worldR * 1.08)); // mini-map scale
 	const mapH = 150 * RATIO;
-	const limX = $derived(worldR * 0.8);
-	const limY = $derived(worldR * RATIO * 0.8);
+	// the whole map is far bigger than the system: secrets live several system-widths out
+	const limX = $derived(worldR * 3.9 * zs);
+	const limY = $derived(worldR * 2.2 * zs);
 	const clampX = (x) => Math.max(-limX, Math.min(limX, x));
 	const clampY = (y) => Math.max(-limY, Math.min(limY, y));
 	const px = (i) => cx + Math.cos(angles[i]) * rx(i);
 	const py = (i) => cy + Math.sin(angles[i]) * rx(i) * ratio;
-	const sizeOf = (i) => SIZES[i % 4] * lerp(0.72, 1, e);
-	const sunSize = $derived(lerp(21 * v, 104, e));
+	const zk = $derived(lerp(1, Math.pow(zs, 0.6), e)); // planets grow slower than distances so they stay clickable
+	const sizeOf = (i) => SIZES[i % 4] * lerp(0.72, 1, e) * zk;
+	const sunSize = $derived(lerp(21 * v, 104 * zk, e));
+	const earthR = $derived(lerp(14.7 * v, reach * K * 0.2 * zs, e));
+	const earthSize = $derived(lerp(11, 17, e) * zk);
+	const earthX = $derived(cx + Math.cos(earthA) * earthR);
+	const earthY = $derived(cy + Math.sin(earthA) * earthR * ratio);
+	const lod = $derived(Math.max(0, Math.min(1, (zs - 0.5) / 0.3))); // names fade out when zoomed far out
 	const beltR = $derived((rx(1) + rx(2)) / 2);
 
 	// two things to find if you drift far enough: a black hole and a ringed giant
-	const bhW = $derived({ x: -0.95 * worldR, y: -0.62 * worldR * RATIO });
-	const jbW = $derived({ x: 1.0 * worldR, y: 0.5 * worldR * RATIO });
-	const bhS = $derived({ x: cx + bhW.x * e, y: cy + bhW.y * e });
-	const jbS = $derived({ x: cx + jbW.x * e, y: cy + jbW.y * e });
+	const bhW = $derived({ x: -3.3 * worldR, y: -1.0 * worldR });
+	const jbW = $derived({ x: 3.4 * worldR, y: 1.1 * worldR });
+	const bhS = $derived({ x: cx + bhW.x * e * zs, y: cy + bhW.y * e * zs });
+	const jbS = $derived({ x: cx + jbW.x * e * zs, y: cy + jbW.y * e * zs });
 
 	const shown = $derived(active >= 0 ? active : lastShown);
 
@@ -135,6 +147,12 @@
 		const top = Math.max(12, Math.min(H - cardH - 12, y - cardH / 2));
 		return { x: left, y: top };
 	});
+
+	function zoomBy(f, ax = 0, ay = 0) {
+		if (!explore || landing >= 0) return;
+		zt = Math.max(0.45, Math.min(3.2, zt * f));
+		zAnchor = { x: ax, y: ay };
+	}
 
 	function flyTo(i) {
 		flight = { i };
@@ -172,7 +190,7 @@
 		const r = ev.currentTarget.getBoundingClientRect();
 		const wx = ((ev.clientX - r.left) / r.width - 0.5) * 150 / msc;
 		const wy = ((ev.clientY - r.top) / r.height - 0.5) * mapH / msc;
-		flight = { x: clampX(-wx), y: clampY(-wy) };
+		flight = { x: clampX(-wx * zs), y: clampY(-wy * zs) };
 		vel = { x: 0, y: 0 };
 	}
 
@@ -243,6 +261,8 @@
 		sky.zoom = e;
 		sky.camX = cam.x * e;
 		sky.camY = cam.y * e;
+		sky.zlevel = zs;
+		sky.bhScale = Math.pow(zs, 0.7);
 	});
 
 	// reduced motion: no drifting, and the layouts swap without travelling
@@ -267,7 +287,25 @@
 				cancelLanding();
 			}
 		};
+		const onZoomKey = (ev) => {
+			if (!explore || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+			if (ev.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+			if (ev.key === '+' || ev.key === '=') zoomBy(1.25);
+			else if (ev.key === '-' || ev.key === '_') zoomBy(0.8);
+			else if (ev.key === '0') zt = 1;
+		};
 		window.addEventListener('keydown', onKey, true);
+		window.addEventListener('keydown', onZoomKey);
+
+		// scroll to zoom toward the cursor (a trackpad pinch arrives as ctrl + wheel)
+		const onWheel = (ev) => {
+			if (!explore || landing >= 0) return;
+			ev.preventDefault();
+			const r = sceneEl.getBoundingClientRect();
+			const f = Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0016));
+			zoomBy(f, ev.clientX - r.left - W / 2, ev.clientY - r.top - H / 2);
+		};
+		sceneEl.addEventListener('wheel', onWheel, { passive: false });
 		window.addEventListener('pointermove', onPtr, { passive: true });
 		document.addEventListener('pointerleave', onOut);
 
@@ -282,9 +320,23 @@
 				last = now;
 
 				if (W > 0 && !document.hidden) {
-					speed += ((active >= 0 ? 0 : 1) - speed) * (1 - Math.exp(-dt / 0.4));
+					speed += ((active >= 0 || earthHot ? 0 : 1) - speed) * (1 - Math.exp(-dt / 0.4));
+					earthA += ((Math.PI * 2) / 46) * speed * dt;
 					for (let i = 0; i < angles.length; i++) {
 						angles[i] += ((Math.PI * 2) / periodOf(i)) * speed * dt;
+					}
+
+					// zoom eases toward its target while the point under the cursor stays where it is
+					if (!explore) {
+						zt = 1;
+						zAnchor = { x: 0, y: 0 };
+					}
+					if (Math.abs(zt - zs) > 0.0004) {
+						const next = zs + (zt - zs) * (1 - Math.exp(-dt / 0.13));
+						const ratio = next / zs;
+						zs = next;
+						cam.x = clampX(zAnchor.x - (zAnchor.x - cam.x) * ratio);
+						cam.y = clampY(zAnchor.y - (zAnchor.y - cam.y) * ratio);
 					}
 
 					// camera: drag follows the hand, letting go coasts, a flight eases in
@@ -296,8 +348,8 @@
 						vel = { x: 0, y: 0 };
 					} else if (!drag) {
 						if (flight) {
-							const tx = flight.i != null ? -Math.cos(angles[flight.i]) * erx(flight.i) : flight.x;
-							const ty = flight.i != null ? -Math.sin(angles[flight.i]) * erx(flight.i) * RATIO : flight.y;
+							const tx = flight.i != null ? -Math.cos(angles[flight.i]) * erx(flight.i) * zs : flight.x;
+							const ty = flight.i != null ? -Math.sin(angles[flight.i]) * erx(flight.i) * RATIO * zs : flight.y;
 							const k = 1 - Math.exp(-dt / 0.4);
 							cam.x += (clampX(tx) - cam.x) * k;
 							cam.y += (clampY(ty) - cam.y) * k;
@@ -357,9 +409,13 @@
 			sky.camX = 0;
 			sky.camY = 0;
 			sky.bhOn = 0;
+			sky.zlevel = 1;
+			sky.bhScale = 1;
 			window.removeEventListener('pointermove', onPtr);
 			document.removeEventListener('pointerleave', onOut);
 			window.removeEventListener('keydown', onKey, true);
+			window.removeEventListener('keydown', onZoomKey);
+			sceneEl?.removeEventListener('wheel', onWheel);
 			landTimers.forEach(clearTimeout);
 			sky.landing = false;
 		};
@@ -375,6 +431,7 @@
 	bind:clientWidth={W}
 	bind:clientHeight={H}
 	bind:this={sceneEl}
+	style:--lod={lod}
 >
 	<svg class="orbits" width={W} height={H} viewBox="0 0 {W || 1} {H || 1}" aria-hidden="true">
 		{#each projects as project, i (project.slug)}
@@ -390,6 +447,7 @@
 				style:--planet="var({accentOf(project, i)})"
 			/>
 		{/each}
+		<ellipse class="orbit" cx={cx} cy={cy} rx={earthR} ry={earthR * ratio} pathLength="1" style:--d="0.05s" />
 		<!-- a ring of fine dots drifting between the middle orbits -->
 		<ellipse class="belt" cx={cx} cy={cy} rx={beltR} ry={beltR * ratio} />
 	</svg>
@@ -403,7 +461,7 @@
 	</div>
 
 	<!-- far off: a giant with huge rings. the black hole itself is drawn by the sky -->
-	<div class="secret jb" style:left="{jbS.x}px" style:top="{jbS.y}px" style:--vis={e * e} aria-hidden="true">
+	<div class="secret jb" style:left="{jbS.x}px" style:top="{jbS.y}px" style:--vis={e * e} style:--z={Math.pow(zs, 0.7)} aria-hidden="true">
 		<svg viewBox="-170 -50 340 100">
 			<g transform="rotate(-14)">
 				{#each [0, 1, 2, 3, 5, 6, 8, 9] as k (k)}
@@ -435,6 +493,34 @@
 		onpointerup={up}
 		onpointercancel={up}
 	></div>
+
+	<!-- home: a pale dot close to the sun. it opens the about page -->
+	<a
+		class="earth"
+		href="/about"
+		aria-label="home: about me"
+		style:transform="translate({earthX}px, {earthY}px)"
+		style:--size="{earthSize}px"
+		onpointerenter={() => (earthHot = true)}
+		onpointerleave={() => (earthHot = false)}
+		onfocus={() => (earthHot = true)}
+		onblur={() => (earthHot = false)}
+	>
+		<span class="ebody">
+			<svg viewBox="0 0 80 80" fill="none" aria-hidden="true">
+				<defs><clipPath id="clip-earth"><circle cx="40" cy="40" r="20" /></clipPath></defs>
+				<circle class="edisc" cx="40" cy="40" r="20" />
+				<g clip-path="url(#clip-earth)">
+					<path class="emark" d="M24 30q8-6 14 1t10-2M30 47q9 5 18-1" />
+					{#each SHADE as d, k (k)}
+						<circle class="shade" cx={d.x} cy={d.y} r={d.r} />
+					{/each}
+				</g>
+				<g class="sat" style:animation-duration="5s"><circle cx="66" cy="40" r="2" /></g>
+			</svg>
+		</span>
+		<span class="elabel">home<span class="more"> / about</span></span>
+	</a>
 
 	{#each projects as project, i (project.slug)}
 		{@const kind = kindOf(project)}
@@ -507,7 +593,7 @@
 				</svg>
 			</span>
 			<span class="name">{project.title}</span>
-			<span class="scan" aria-hidden="true">range {(Math.max(0, dist[i] - sizeOf(i)) / 380).toFixed(2)} au</span>
+			<span class="scan" aria-hidden="true">range {(Math.max(0, dist[i] - sizeOf(i)) / (380 * zs)).toFixed(2)} au</span>
 		</a>
 	{/each}
 
@@ -539,14 +625,30 @@
 			{/each}
 			<rect
 				class="view"
-				x={75 + (-cam.x - W / 2) * msc}
-				y={mapH / 2 + (-cam.y - H / 2) * msc}
-				width={W * msc}
-				height={H * msc}
+				x={75 + (-cam.x / zs - W / (2 * zs)) * msc}
+				y={mapH / 2 + (-cam.y / zs - H / (2 * zs)) * msc}
+				width={(W / zs) * msc}
+				height={(H / zs) * msc}
 			/>
+			{#if Math.abs(cam.x / zs) * msc > 75 || Math.abs(cam.y / zs) * msc > mapH / 2}
+				<!-- you have drifted off the edge of this map: an arrow shows which way you are -->
+				<path
+					class="chev"
+					d="M0 -4L3.4 3L-3.4 3Z"
+					transform="translate({75 + Math.max(-70, Math.min(70, (-cam.x / zs) * msc))} {mapH / 2 + Math.max(-(mapH / 2 - 5), Math.min(mapH / 2 - 5, (-cam.y / zs) * msc))}) rotate({(Math.atan2(-cam.y, -cam.x) * 180) / Math.PI + 90})"
+				/>
+			{/if}
 		</svg>
 	</div>
-	<p class="hint" class:show={explore}>drag to drift / double-click to warp</p>
+	<p class="hint" class:show={explore}>drag to drift / scroll to zoom / space to warp</p>
+
+	<div class="zoomctl" class:show={explore} onpointerdown={(ev) => ev.stopPropagation()}>
+		<div class="btns">
+			<button type="button" aria-label="zoom in" onclick={() => zoomBy(1.3)}>+</button>
+			<button type="button" aria-label="zoom out" onclick={() => zoomBy(1 / 1.3)}>&minus;</button>
+		</div>
+		<div class="scalebar" aria-hidden="true"><i></i><span>{(100 / (380 * zs)).toFixed(2)} au</span></div>
+	</div>
 
 	<div
 		class="card"
@@ -610,7 +712,7 @@
 	}
 
 	.scene.explore .name {
-		color: var(--ink-soft);
+		color: color-mix(in srgb, var(--ink-soft) calc(var(--lod, 1) * 100%), transparent);
 	}
 
 	.has-active .orbit {
@@ -1074,6 +1176,189 @@
 	.scene.landing .card {
 		opacity: 0;
 		transition: opacity 0.35s ease;
+	}
+
+	/* home: the pale dot near the sun */
+	.earth {
+		position: absolute;
+		left: 0;
+		top: 0;
+		z-index: 2;
+		display: block;
+		width: 0;
+		height: 0;
+		pointer-events: auto;
+		will-change: transform;
+		transition: opacity 0.4s ease;
+	}
+
+	.earth::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: calc(var(--size) + 2rem);
+		height: calc(var(--size) + 2rem);
+		translate: -50% -50%;
+		border-radius: 50%;
+	}
+
+	.ebody {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: calc(var(--size) * 2);
+		height: calc(var(--size) * 2);
+		translate: -50% -50%;
+		border-radius: 50%;
+		transition: scale 0.5s cubic-bezier(0.3, 1.4, 0.5, 1);
+		animation: appear 0.9s 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+	}
+
+	.ebody svg {
+		display: block;
+		width: 100%;
+		height: 100%;
+		overflow: visible;
+	}
+
+	.edisc {
+		fill: color-mix(in srgb, var(--accent-sky) 55%, var(--ink-strong));
+	}
+
+	.emark {
+		fill: none;
+		stroke: var(--surface-0);
+		stroke-opacity: 0.28;
+		stroke-width: 1.5;
+		stroke-linecap: round;
+	}
+
+	.earth:hover .ebody,
+	.earth:focus-visible .ebody {
+		scale: 1.45;
+	}
+
+	.earth:focus-visible {
+		outline: none;
+	}
+
+	.elabel {
+		position: absolute;
+		left: 0;
+		top: calc(var(--size) / 2 + 0.55rem);
+		translate: -50% 0;
+		white-space: nowrap;
+		font-family: var(--font-mono);
+		font-size: 0.72rem;
+		color: var(--ink-muted);
+		transition: color 0.35s ease;
+	}
+
+	.elabel .more {
+		opacity: 0;
+		transition: opacity 0.35s ease;
+	}
+
+	.earth:hover .elabel,
+	.earth:focus-visible .elabel {
+		color: var(--ink-strong);
+	}
+
+	.earth:hover .elabel .more,
+	.earth:focus-visible .elabel .more {
+		opacity: 1;
+	}
+
+	.has-active .earth {
+		opacity: 0.4;
+	}
+
+	.scene.landing .earth {
+		opacity: 0;
+	}
+
+	.secret svg {
+		scale: var(--z, 1);
+	}
+
+	/* zoom controls and the scale bar */
+	.zoomctl {
+		position: absolute;
+		left: 1.5rem;
+		bottom: 1.5rem;
+		z-index: 3;
+		opacity: 0;
+		translate: 0 0.6rem;
+		pointer-events: none;
+		transition:
+			opacity 0.5s ease,
+			translate 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.zoomctl.show {
+		opacity: 1;
+		translate: 0 0;
+		pointer-events: auto;
+		transition-delay: 0.8s;
+	}
+
+	.zoomctl .btns {
+		display: flex;
+		margin-bottom: 0.9rem;
+	}
+
+	.zoomctl button {
+		width: 2.1rem;
+		height: 2.1rem;
+		border: 1px solid var(--surface-2);
+		background: color-mix(in srgb, var(--surface-1) 88%, transparent);
+		font-family: var(--font-mono);
+		font-size: 1.1rem;
+		line-height: 1;
+		color: var(--ink-soft);
+		transition:
+			color 0.3s ease,
+			border-color 0.3s ease,
+			scale 0.2s ease;
+	}
+
+	.zoomctl button + button {
+		margin-left: -1px;
+	}
+
+	.zoomctl button:hover,
+	.zoomctl button:focus-visible {
+		color: var(--ink-strong);
+		border-color: var(--ink-muted);
+	}
+
+	.zoomctl button:active {
+		scale: 0.92;
+	}
+
+	.scalebar i {
+		display: block;
+		width: 100px;
+		height: 6px;
+		border: 1px solid var(--ink-muted);
+		border-top: none;
+	}
+
+	.scalebar span {
+		display: block;
+		margin-top: 0.3rem;
+		font-family: var(--font-mono);
+		font-size: 0.72rem;
+		color: var(--ink-muted);
+	}
+
+	.chev {
+		fill: var(--accent-cream);
+	}
+
+	.scene.landing .zoomctl {
+		opacity: 0;
 	}
 
 	.card {

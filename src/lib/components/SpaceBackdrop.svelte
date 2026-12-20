@@ -180,9 +180,12 @@
 			}
 		};
 		const onLeave = () => (inside = 0);
-		// double-click anywhere on a space page to jump
-		const onDouble = () => {
-			if (sky.ship && warpT < 0) warpT = 0;
+		// press space on a space page to jump
+		const onSpace = (ev) => {
+			if (ev.code !== 'Space' || ev.repeat || !sky.ship) return;
+			if (ev.target?.closest?.('input, textarea, select, button, [contenteditable]')) return;
+			ev.preventDefault();
+			if (warpT < 0) warpT = 0;
 		};
 
 		// ---------- one shooting star every so often ----------
@@ -215,7 +218,7 @@
 			const bhOn = sky.bhOn;
 			const bx = sky.bhX;
 			const by = sky.bhY;
-			const RS = 24; // event horizon radius
+			const RS = 24 * sky.bhScale; // event horizon radius
 
 			// nebula drifts the least
 			if (neb) {
@@ -233,7 +236,7 @@
 			const near = [];
 			for (let li = 0; li < layers.length; li++) {
 				const L = layers[li];
-				const s = 1 + L.lean * z + w * (0.3 + 0.25 * li);
+				const s = 1 + L.lean * z + w * (0.3 + 0.25 * li) + (sky.zlevel - 1) * L.lean * 1.2;
 				ctx.fillStyle = li === 2 ? C.strong : C.soft;
 				for (const st of L.stars) {
 					let x = -PAD + wrap(st.x * (W + PAD * 2) - ox * L.depth + sky.camX * L.cam, W + PAD * 2);
@@ -249,7 +252,7 @@
 						const d = Math.hypot(dx, dy) || 1;
 						if (d < RS * 0.95 * bhOn) continue;
 						if (d < 560) {
-							const rE = 44 * bhOn;
+							const rE = 44 * bhOn * sky.bhScale;
 							const d2 = 0.5 * (d + Math.sqrt(d * d + 4 * rE * rE));
 							x = bx + (dx / d) * d2;
 							y = by + (dy / d) * d2;
@@ -420,7 +423,7 @@
 
 		if (!reduced) {
 			window.addEventListener('pointermove', onMove, { passive: true });
-			window.addEventListener('dblclick', onDouble);
+			window.addEventListener('keydown', onSpace);
 			document.addEventListener('pointerleave', onLeave);
 			let last = performance.now();
 			let clock = 0;
@@ -455,7 +458,7 @@
 			cancelAnimationFrame(id);
 			ro.disconnect();
 			window.removeEventListener('pointermove', onMove);
-			window.removeEventListener('dblclick', onDouble);
+			window.removeEventListener('keydown', onSpace);
 			document.removeEventListener('pointerleave', onLeave);
 		};
 	});
