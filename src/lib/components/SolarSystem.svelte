@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import Glyph from '$lib/components/Glyph.svelte';
+	import Sun from '$lib/components/Sun.svelte';
+	import Belt from '$lib/components/Belt.svelte';
 	import { sky } from '$lib/sky.svelte.js';
 
 	// explore=false: small planets riding the cookie rings (home). explore=true: the full
@@ -84,6 +86,11 @@
 		}
 		return out;
 	})();
+
+	// the shading dots are drawn lit from the upper left; turning them makes every planet's
+	// day side face the sun wherever it is on its orbit
+	const LIGHT = Math.atan2(-0.62, -0.55);
+	const towardSun = (x, y) => ((Math.atan2(cy - y, cx - x) - LIGHT) * 180) / Math.PI;
 
 	const MOONS = {
 		'akkas-collection': [{ r: 31, s: 2.1, dur: 12 }],
@@ -550,6 +557,10 @@
 	style:--sys={1 - gaS}
 	style:--mb={mb}
 >
+	<div class="beltwrap" style:opacity={1 - gaS}>
+		<Belt {cx} {cy} rx={beltR} ry={beltR * ratio} width={W} height={H} scale={zk * lerp(0.8, 1, e)} />
+	</div>
+
 	<svg class="orbits" width={W} height={H} viewBox="0 0 {W || 1} {H || 1}" aria-hidden="true">
 		{#each projects as project, i (project.slug)}
 			<ellipse
@@ -565,16 +576,15 @@
 			/>
 		{/each}
 		<ellipse class="orbit" cx={cx} cy={cy} rx={earthR} ry={earthR * ratio} pathLength="1" style:--d="0.05s" />
-		<!-- a ring of fine dots drifting between the middle orbits -->
-		<ellipse class="belt" cx={cx} cy={cy} rx={beltR} ry={beltR * ratio} />
+		<!-- survey ticks every ten degrees, and each orbit's distance, like an old orrery -->
+		{#each projects as project, i (project.slug)}
+			<ellipse class="ticks" {cx} {cy} rx={rx(i)} ry={rx(i) * ratio} pathLength="360" />
+			<text class="olabel" x={cx + rx(i) + 6} y={cy - 4} style:opacity={e * lod * 0.9}>{(erx(i) / 380).toFixed(2)} au</text>
+		{/each}
 	</svg>
 
 	<div class="sun" aria-hidden="true" style:left="{cx}px" style:top="{cy}px" style:width="{sunSize}px" style:height="{sunSize}px">
-		<svg viewBox="0 0 40 40" fill="none">
-			<circle class="edge" cx="20" cy="20" r="17" />
-			<circle class="ring" cx="20" cy="20" r="11.5" />
-			<circle class="core" cx="20" cy="20" r="4.6" style:opacity={lerp(0.1, 1, e)} />
-		</svg>
+		<Sun size={sunSize} bright={lerp(0.82, 1, e)} />
 	</div>
 
 	<!-- the far reaches: a giant with huge rings around its own star, a pulsar, a quasi-star.
@@ -673,11 +683,17 @@
 				<circle class="edisc" cx="40" cy="40" r="20" />
 				<g clip-path="url(#clip-earth)">
 					<path class="emark" d="M24 30q8-6 14 1t10-2M30 47q9 5 18-1" />
-					{#each SHADE as d, k (k)}
-						<circle class="shade" cx={d.x} cy={d.y} r={d.r} />
-					{/each}
+					<g transform="rotate({towardSun(earthX, earthY)} 40 40)">
+						{#each SHADE as d, k (k)}
+							<circle class="shade" cx={d.x} cy={d.y} r={d.r} />
+						{/each}
+						<path class="rim" d="M20.9 34.3A19.9 19.9 0 0 1 35.3 20.7" />
+					</g>
 				</g>
 				<g class="sat" style:animation-duration="5s"><circle cx="66" cy="40" r="2" /></g>
+				<g class="sat" style:animation-duration="13s">
+					<path class="probe" d="M8 40h4M16 40h4M12 37.6h4v4.8h-4z" />
+				</g>
 			</svg>
 		</span>
 		<span class="elabel">home<span class="more"> / about</span></span>
@@ -736,9 +752,12 @@
 						{:else if kind === 'bands'}
 							<path class="mark" d="M20.4 36H59.6M21.3 47H58.7" />
 						{/if}
-						{#each SHADE as d, k (k)}
-							<circle class="shade" cx={d.x} cy={d.y} r={d.r} />
-						{/each}
+						<g transform="rotate({towardSun(px(i), py(i))} 40 40)">
+							{#each SHADE as d, k (k)}
+								<circle class="shade" cx={d.x} cy={d.y} r={d.r} />
+							{/each}
+							<path class="rim" d="M20.9 34.3A19.9 19.9 0 0 1 35.3 20.7" />
+						</g>
 					</g>
 					{#if kind === 'gem'}
 						<path class="spark" d="M49.5 27v6M46.5 30h6" />
@@ -989,6 +1008,46 @@
 		stroke: var(--planet);
 		stroke-width: 1.5;
 		opacity: 0.85;
+	}
+
+	.rim {
+		fill: none;
+		stroke: var(--ink-strong);
+		stroke-width: 1.3;
+		stroke-linecap: round;
+		opacity: 0.6;
+	}
+
+	.probe {
+		fill: none;
+		stroke: var(--ink-strong);
+		stroke-width: 1;
+	}
+
+	.ticks {
+		fill: none;
+		stroke: var(--ink-muted);
+		stroke-width: 5;
+		stroke-dasharray: 0.18 9.82;
+		opacity: 0.45;
+	}
+
+	.olabel {
+		font-family: var(--font-mono);
+		font-size: 9.5px;
+		fill: var(--ink-muted);
+	}
+
+	.beltwrap {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		transition: opacity 0.35s ease;
+	}
+
+	.scene.landing .beltwrap {
+		opacity: 0 !important;
+		transition-delay: 0.3s;
 	}
 
 	.shade {

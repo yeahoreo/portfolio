@@ -181,6 +181,80 @@
 			ctx.globalAlpha = 1;
 		}
 
+		// ---------- comets: slow, with a tail of dots streaming behind ----------
+		let comet = null;
+		let nextComet = 2;
+		function cometFrame(dt) {
+			nextComet -= dt;
+			if (!comet && nextComet <= 0) {
+				const left = Math.random() < 0.5;
+				const sp = 46 + Math.random() * 36;
+				const ang = (left ? 0.12 : Math.PI - 0.12) + (Math.random() - 0.5) * 0.45;
+				comet = { x: left ? -40 : W + 40, y: H * (0.1 + Math.random() * 0.6), vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, age: 0 };
+				nextComet = 9 + Math.random() * 12;
+			}
+			if (!comet) return;
+			comet.age += dt;
+			comet.x += comet.vx * dt;
+			comet.y += comet.vy * dt;
+			const len = Math.hypot(comet.vx, comet.vy);
+			const ux = comet.vx / len;
+			const uy = comet.vy / len;
+			const cxp = comet.x + sky.camX * 0.18;
+			const cyp = comet.y + sky.camY * 0.18;
+			const fade = Math.min(1, comet.age / 1.5);
+			ctx.fillStyle = C.cream;
+			for (let i = 1; i < 70; i++) {
+				const k = i / 70;
+				const spread = (hash(i, 3, 17) - 0.5) * 16 * k; // fixed scatter, so the tail stays straight
+				ctx.globalAlpha = fade * 0.55 * (1 - k) * (1 - k);
+				ctx.beginPath();
+				ctx.arc(cxp - ux * k * 190 - uy * spread, cyp - uy * k * 190 + ux * spread, 1.9 * (1 - k) + 0.4, 0, 6.283);
+				ctx.fill();
+			}
+			ctx.globalAlpha = fade;
+			ctx.fillStyle = C.strong;
+			ctx.beginPath();
+			ctx.arc(cxp, cyp, 2.6, 0, 6.283);
+			ctx.fill();
+			if (comet.age > 4 && (comet.x < -250 || comet.x > W + 250 || comet.y < -250 || comet.y > H + 250)) comet = null;
+		}
+
+		// ---------- dust close to the camera: moves the most, streaks when you drift fast ----------
+		const dust = (() => {
+			const r = rng(57);
+			return Array.from({ length: 46 }, () => ({ x: r(), y: r(), s: 0.6 + r() * 1.6, o: 0.1 + r() * 0.3, v: 0.4 + r() }));
+		})();
+		let lastCamX = 0;
+		let lastCamY = 0;
+		let vx = 0;
+		let vy = 0;
+		function dustFrame(t, dt, ox, oy) {
+			if (dt > 0) {
+				const k = 1 - Math.exp(-dt / 0.08);
+				vx += ((sky.camX - lastCamX) / dt - vx) * k;
+				vy += ((sky.camY - lastCamY) / dt - vy) * k;
+				lastCamX = sky.camX;
+				lastCamY = sky.camY;
+			}
+			const sw = W + 80;
+			const sh = H + 80;
+			ctx.strokeStyle = C.soft;
+			ctx.lineCap = 'round';
+			for (const d of dust) {
+				const x = -40 + wrap(d.x * sw + sky.camX * 0.62 - ox * 46 + t * 3 * d.v, sw);
+				const y = -40 + wrap(d.y * sh + sky.camY * 0.62 - oy * 46 + t * 1.4 * d.v, sh);
+				const tx = Math.max(-60, Math.min(60, vx * 0.035));
+				const ty = Math.max(-60, Math.min(60, vy * 0.035));
+				ctx.globalAlpha = d.o;
+				ctx.lineWidth = d.s;
+				ctx.beginPath();
+				ctx.moveTo(x, y);
+				ctx.lineTo(x - tx - 0.1, y - ty);
+				ctx.stroke();
+			}
+		}
+
 		// ---------- sizing ----------
 		function resize() {
 			const rect = canvas.getBoundingClientRect();
@@ -429,6 +503,9 @@
 				ringDots(3.3, 130, 0.35, false);
 				ringDots(2.2, 80, 0.55, false);
 			}
+
+			if (!reduced) cometFrame(dt);
+			dustFrame(t, dt, ox, oy);
 
 			// shooting star
 			if (shot) {
