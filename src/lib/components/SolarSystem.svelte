@@ -6,7 +6,33 @@
 
 	// explore=false: small planets riding the cookie rings (home). explore=true: the full
 	// solar system. flipping it glides everything between the two layouts.
-	let { projects = [], explore = true, fill = false, onexplore = null } = $props();
+	let { projects: allProjects = [], explore = true, fill = false, onexplore = null } = $props();
+
+	// projects are grouped into solar systems: by the `system` field if you set one, otherwise
+	// eight to a system. only one system is shown at a time; the galaxy map links them.
+	const SYSTEM_SIZE = 8;
+	let sysIdx = $state(0);
+	const systemsList = $derived.by(() => {
+		if (allProjects.some((p) => p.system)) {
+			const order = [];
+			const map = new Map();
+			for (const p of allProjects) {
+				const n = p.system ?? 'oreo';
+				if (!map.has(n)) {
+					map.set(n, []);
+					order.push(n);
+				}
+				map.get(n).push(p);
+			}
+			return order.map((n) => ({ name: n, list: map.get(n) }));
+		}
+		const out = [];
+		for (let i = 0; i < allProjects.length; i += SYSTEM_SIZE) {
+			out.push({ name: i === 0 ? 'oreo' : `system ${out.length + 1}`, list: allProjects.slice(i, i + SYSTEM_SIZE) });
+		}
+		return out.length ? out : [{ name: 'oreo', list: [] }];
+	});
+	const projects = $derived(systemsList[Math.min(sysIdx, systemsList.length - 1)].list);
 
 	const RATIO = 0.52; // orbit height / width in the full view, a gentle tilt
 	// everything below is computed from how many projects there are, so adding one to
@@ -75,7 +101,8 @@
 	let H = $state(0);
 	let cardH = $state(150);
 	let e = $state(explore ? 1 : 0); // eased 0..1 blend between the two layouts
-	let angles = $state(projects.map((_, i) => startOf(i)));
+	const SLOTS = Math.max(allProjects.length, SYSTEM_SIZE);
+	let angles = $state(Array.from({ length: SLOTS }, (_, i) => startOf(i)));
 	let active = $state(-1);
 	let lastShown = $state(0);
 	let glide = $state(false);
@@ -93,9 +120,10 @@
 	let landZ0 = 1;
 	let landFinal = 15;
 	let landTimers = [];
-	let near = $state(projects.map(() => 0)); // 0..1, how close the ship is to each planet
-	let dist = $state(projects.map(() => 999));
-	let sNear = $state([0, 0]); // how close the ship is to the two hidden things
+	let near = $state(Array.from({ length: SLOTS }, () => 0)); // 0..1, how close the ship is to each planet
+	let dist = $state(Array.from({ length: SLOTS }, () => 999));
+	let sNear = $state([0, 0, 0, 0]); // how close the ship is to the hidden things
+	let pendingSys = -1; // a star we are flying to
 	let sceneEl;
 	let drag = null;
 	let vel = { x: 0, y: 0 };
@@ -117,8 +145,8 @@
 	const msc = $derived(150 / (2 * worldR * 1.08)); // mini-map scale
 	const mapH = 150 * RATIO;
 	// the whole map is far bigger than the system: secrets live several system-widths out
-	const limX = $derived(worldR * 3.9 * zs);
-	const limY = $derived(worldR * 2.2 * zs);
+	const limX = $derived(worldR * 26 * zs); // the whole galaxy
+	const limY = $derived(worldR * 26 * zs);
 	const clampX = (x) => Math.max(-limX, Math.min(limX, x));
 	const clampY = (y) => Math.max(-limY, Math.min(limY, y));
 	const px = (i) => cx + Math.cos(angles[i]) * rx(i);
@@ -133,11 +161,31 @@
 	const lod = $derived(Math.max(0, Math.min(1, (zs - 0.5) / 0.3))); // names fade out when zoomed far out
 	const beltR = $derived((rx(1) + rx(2)) / 2);
 
-	// two things to find if you drift far enough: a black hole and a ringed giant
-	const bhW = $derived({ x: -3.3 * worldR, y: -1.0 * worldR });
-	const jbW = $derived({ x: 3.4 * worldR, y: 1.1 * worldR });
-	const bhS = $derived({ x: cx + bhW.x * e * zs, y: cy + bhW.y * e * zs });
-	const jbS = $derived({ x: cx + jbW.x * e * zs, y: cy + jbW.y * e * zs });
+	// the galaxy: 16 system-widths across. the home system sits on one arm, the black hole at
+	// the core, and a few things to find out in the dark. positions are in system-widths
+	// from the home system.
+	const GAL_R = 16;
+	const SECRETS = [
+		{ id: 'bh', x: -9.0, y: -3.2 }, // the galactic core
+		{ id: 'pulsar', x: -6.2, y: 5.0 },
+		{ id: 'jb', x: 7.0, y: -5.4 }, // j1407b around its own star
+		{ id: 'qs', x: 4.6, y: 9.2 } // a quasi-star
+	];
+	const starPos = (n) => {
+		if (n === 0) return { x: 0, y: 0 };
+		const a = 0.5 + n * 2.4;
+		const r = 2.3 + 0.55 * n;
+		return { x: Math.cos(a) * r, y: Math.sin(a) * r };
+	};
+	const org = $derived(starPos(sysIdx)); // the system we are in is the origin
+	const toScr = (ux, uy) => ({ x: cx + (ux - org.x) * worldR * e * zs, y: cy + (uy - org.y) * worldR * e * zs });
+	const sp = $derived(SECRETS.map((o) => toScr(o.x, o.y)));
+	const bhS = $derived(sp[0]);
+	const plS = $derived(sp[1]);
+	const jbS = $derived(sp[2]);
+	const qsS = $derived(sp[3]);
+	const ga = $derived(Math.max(0, Math.min(1, (0.3 - zs) / 0.16))); // 0 in the system, 1 out in the galaxy
+	const gaS = $derived(ga * ga * (3 - 2 * ga));
 
 	const shown = $derived(active >= 0 ? active : lastShown);
 
@@ -154,8 +202,30 @@
 
 	function zoomBy(f, ax = 0, ay = 0) {
 		if (!explore || landing >= 0) return;
-		zt = Math.max(0.45, Math.min(3.2, zt * f));
+		zt = Math.max(0.05, Math.min(3.2, zt * f));
 		zAnchor = { x: ax, y: ay };
+	}
+
+	function warpTo(n) {
+		if (n === sysIdx || landing >= 0) return;
+		pendingSys = n;
+		const p = starPos(n);
+		flight = { x: clampX(-(p.x - org.x) * worldR * zs), y: clampY(-(p.y - org.y) * worldR * zs) };
+		vel = { x: 0, y: 0 };
+	}
+
+	// the camera has arrived at a star: make it the origin without moving anything on screen,
+	// then pull in so its planets appear
+	function enterSystem(n) {
+		const p = starPos(n);
+		cam.x += (p.x - org.x) * worldR * zs;
+		cam.y += (p.y - org.y) * worldR * zs;
+		sysIdx = n;
+		pendingSys = -1;
+		flight = { x: 0, y: 0 };
+		zt = 1;
+		zAnchor = { x: 0, y: 0 };
+		active = -1;
 	}
 
 	function flyTo(i) {
@@ -387,6 +457,11 @@
 							const k = 1 - Math.exp(-dt / (landing >= 0 ? 0.1 : 0.4)); // a landing centres the planet quickly
 							cam.x += (clampX(tx) - cam.x) * k;
 							cam.y += (clampY(ty) - cam.y) * k;
+							if (flight.i == null) {
+								const left = Math.hypot(cam.x - clampX(tx), cam.y - clampY(ty));
+								if (pendingSys >= 0 && left < 8) enterSystem(pendingSys);
+								else if (left < 2) flight = null;
+							}
 						} else if (Math.abs(vel.x) + Math.abs(vel.y) > 2) {
 							cam.x = clampX(cam.x + vel.x * dt);
 							cam.y = clampY(cam.y + vel.y * dt);
@@ -412,8 +487,12 @@
 						sky.bhY = r.top + bhS.y;
 						const base = Math.max(0, Math.min(1, (e - 0.88) / 0.12));
 						sky.bhOn = landing >= 0 ? Math.max(0, Math.min(base, sky.bhOn - dt * 3)) : base;
-						const spots = [bhS, jbS];
-						for (let k = 0; k < 2; k++) {
+						sky.galX = bhS.x + r.left;
+						sky.galY = bhS.y + r.top;
+						sky.galScale = GAL_R * worldR * zs;
+						sky.galA = explore ? gaS : 0;
+						const spots = [bhS, plS, jbS, qsS];
+						for (let k = 0; k < 4; k++) {
 							const d = Math.hypot(spots[k].x - mx, spots[k].y - my);
 							const tgt = explore && !dragging && ptr.inside ? Math.max(0, 1 - d / (k ? 240 : 200)) : 0;
 							sNear[k] += (tgt - sNear[k]) * (1 - Math.exp(-dt / 0.25));
@@ -444,6 +523,7 @@
 			sky.camX = 0;
 			sky.camY = 0;
 			sky.bhOn = 0;
+			sky.galA = 0;
 			sky.zlevel = 1;
 			sky.bhScale = 1;
 			window.removeEventListener('pointermove', onPtr);
@@ -467,6 +547,7 @@
 	bind:clientHeight={H}
 	bind:this={sceneEl}
 	style:--lod={lod}
+	style:--sys={1 - gaS}
 	style:--mb={mb}
 >
 	<svg class="orbits" width={W} height={H} viewBox="0 0 {W || 1} {H || 1}" aria-hidden="true">
@@ -496,7 +577,8 @@
 		</svg>
 	</div>
 
-	<!-- far off: a giant with huge rings. the black hole itself is drawn by the sky -->
+	<!-- the far reaches: a giant with huge rings around its own star, a pulsar, a quasi-star.
+	     the black hole at the galactic core is drawn by the sky -->
 	<div class="secret jb" style:left="{jbS.x}px" style:top="{jbS.y}px" style:--vis={e * e} style:--z={Math.pow(zs, 0.7)} aria-hidden="true">
 		<svg viewBox="-170 -50 340 100">
 			<g transform="rotate(-14)">
@@ -507,17 +589,59 @@
 			<circle class="jd" r="15" />
 			<path class="jmark" d="M-14.4 -4H14.4M-13.7 5H13.7" />
 		</svg>
-		<div class="cap jbcap" style:opacity={sNear[1]}>
+		<div class="cap jbcap" style:opacity={sNear[2]}>
 			<p class="t">j1407b</p>
 			<p class="b">a giant planet wearing rings roughly 200x bigger than saturn's. found by watching a star flicker.</p>
 		</div>
 	</div>
-	<div class="secret bh" style:left="{bhS.x}px" style:top="{bhS.y}px" style:--vis={e * e} aria-hidden="true">
-		<div class="cap bhcap" style:opacity={sNear[0]}>
-			<p class="t">black hole</p>
-			<p class="b">nothing gets out, not even light. i have been into these since i was a kid.</p>
+	<div class="secret pl" style:left="{plS.x}px" style:top="{plS.y}px" style:--vis={e * e} style:--z={Math.pow(zs, 0.7)} aria-hidden="true">
+		<svg viewBox="0 0 120 120">
+			<g class="pbeam"><path d="M60 52V4M60 68V116" /></g>
+			<circle class="pring" cx="60" cy="60" r="9" />
+			<circle class="pcore" cx="60" cy="60" r="3.4" />
+		</svg>
+		<div class="cap plcap" style:opacity={sNear[1]}>
+			<p class="t">pulsar</p>
+			<p class="b">a neutron star spinning many times a second, sweeping its beam across space like a lighthouse.</p>
 		</div>
 	</div>
+	<div class="secret qs" style:left="{qsS.x}px" style:top="{qsS.y}px" style:--vis={e * e} style:--z={Math.pow(zs, 0.7)} aria-hidden="true">
+		<svg viewBox="0 0 120 120">
+			<circle class="qh" cx="60" cy="60" r="40" />
+			<circle class="qh2" cx="60" cy="60" r="27" />
+			<circle class="qcore" cx="60" cy="60" r="6" />
+		</svg>
+		<div class="cap qscap" style:opacity={sNear[3]}>
+			<p class="t">quasi-star</p>
+			<p class="b">a giant star with a black hole inside it. a theory from the early universe. nobody has ever seen one.</p>
+		</div>
+	</div>
+	<div class="secret bh" style:left="{bhS.x}px" style:top="{bhS.y}px" style:--vis={e * e} aria-hidden="true">
+		<div class="cap bhcap" style:opacity={sNear[0]}>
+			<p class="t">galactic core</p>
+			<p class="b">a black hole. nothing gets out, not even light. i have been into these since i was a kid.</p>
+		</div>
+	</div>
+
+	<!-- other solar systems, as stars on the galaxy map. fly to one and its planets appear -->
+	{#each systemsList as sys, n (sys.name + n)}
+		{#if n !== sysIdx}
+			{@const gp = toScr(starPos(n).x, starPos(n).y)}
+			<button
+				class="gstar"
+				type="button"
+				style:left="{gp.x}px"
+				style:top="{gp.y}px"
+				style:--g={gaS}
+				style:pointer-events={gaS > 0.35 ? 'auto' : 'none'}
+				aria-label="fly to {sys.name}"
+				onclick={() => warpTo(n)}
+			>
+				<i></i><span>{sys.name}</span>
+			</button>
+		{/if}
+	{/each}
+	<span class="starlabel" aria-hidden="true" style:left="{cx}px" style:top="{cy}px" style:opacity={gaS}>{systemsList[Math.min(sysIdx, systemsList.length - 1)].name}</span>
 
 	<!-- grab anywhere that is not a planet to drift -->
 	<div
@@ -533,6 +657,7 @@
 	<!-- home: a pale dot close to the sun. it opens the about page -->
 	<a
 		class="earth"
+		style:pointer-events={gaS > 0.4 ? 'none' : undefined}
 		href="/about"
 		aria-label="home: about me"
 		style:transform="translate({earthX}px, {earthY}px)"
@@ -562,6 +687,8 @@
 		{@const kind = kindOf(project)}
 		<a
 			class="planet"
+			style:opacity={1 - gaS}
+			style:pointer-events={gaS > 0.4 ? 'none' : undefined}
 			style:--near={near[i]}
 			style:--ls={ls}
 			style:--mb={mb}
@@ -684,7 +811,7 @@
 			<button type="button" aria-label="zoom in" onclick={() => zoomBy(1.3)}>+</button>
 			<button type="button" aria-label="zoom out" onclick={() => zoomBy(1 / 1.3)}>&minus;</button>
 		</div>
-		<div class="scalebar" aria-hidden="true"><i></i><span>{(100 / (380 * zs)).toFixed(2)} au</span></div>
+		<div class="scalebar" aria-hidden="true"><i></i><span>{zs >= 0.3 ? `${(100 / (380 * zs)).toFixed(2)} au` : `${Math.round(4000 / zs).toLocaleString()} ly`}</span></div>
 	</div>
 
 	<div
@@ -1134,6 +1261,142 @@
 		stroke-linecap: round;
 	}
 
+	.secret.pl svg,
+	.secret.qs svg {
+		left: -60px;
+		top: -60px;
+		width: 120px;
+		height: 120px;
+	}
+
+	.pbeam path {
+		fill: none;
+		stroke: var(--accent-cream);
+		stroke-width: 1.3;
+		stroke-linecap: round;
+		opacity: 0.55;
+	}
+
+	.pbeam {
+		transform-box: view-box;
+		transform-origin: 60px 60px;
+	}
+
+	.pring {
+		fill: none;
+		stroke: var(--ink-muted);
+		stroke-width: 1;
+	}
+
+	.pcore {
+		fill: var(--ink-strong);
+	}
+
+	.qh {
+		fill: none;
+		stroke: var(--accent-clay);
+		stroke-width: 1.2;
+		stroke-dasharray: 0.1 4.4;
+		stroke-linecap: round;
+		opacity: 0.8;
+		transform-box: view-box;
+		transform-origin: 60px 60px;
+	}
+
+	.qh2 {
+		fill: none;
+		stroke: var(--accent-clay);
+		stroke-width: 1;
+		opacity: 0.5;
+	}
+
+	.qcore {
+		fill: var(--surface-0);
+		stroke: var(--accent-clay);
+		stroke-width: 1.4;
+	}
+
+	.plcap {
+		left: 3.4rem;
+		top: -1.5rem;
+	}
+
+	.qscap {
+		left: 4.2rem;
+		top: -1.5rem;
+	}
+
+	/* other systems on the galaxy map */
+	.gstar {
+		position: absolute;
+		z-index: 3;
+		width: 0;
+		height: 0;
+		opacity: var(--g, 0);
+	}
+
+	.gstar i {
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 11px;
+		height: 11px;
+		translate: -50% -50%;
+		border: 1px solid var(--ink-soft);
+		border-radius: 50%;
+		background: var(--accent-cream);
+		transition: scale 0.4s cubic-bezier(0.3, 1.4, 0.5, 1);
+	}
+
+	.gstar span,
+	.starlabel {
+		position: absolute;
+		left: 0;
+		top: 14px;
+		translate: -50% 0;
+		white-space: nowrap;
+		font-family: var(--font-mono);
+		font-size: 0.72rem;
+		color: var(--ink-muted);
+		transition: color 0.3s ease;
+	}
+
+	.starlabel {
+		translate: -50% 0;
+		margin-top: 0.4rem;
+		pointer-events: none;
+	}
+
+	.gstar:hover i,
+	.gstar:focus-visible i {
+		scale: 1.5;
+	}
+
+	.gstar:hover span,
+	.gstar:focus-visible span {
+		color: var(--ink-strong);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.pbeam {
+			animation: turn 2.2s linear infinite;
+		}
+
+		.pcore {
+			animation: flash 1.337s ease-in-out infinite;
+		}
+
+		.qh {
+			animation: turn 40s linear infinite;
+		}
+	}
+
+	@keyframes flash {
+		50% {
+			opacity: 0.35;
+		}
+	}
+
 	.cap {
 		position: absolute;
 		width: 15rem;
@@ -1213,6 +1476,10 @@
 	.orbits,
 	.sun {
 		transition: opacity 0.4s ease;
+	}
+
+	.orbits {
+		opacity: var(--sys, 1);
 	}
 
 	.scene.landing .orbits,
@@ -1321,8 +1588,12 @@
 		opacity: 1;
 	}
 
+	.earth {
+		opacity: var(--sys, 1);
+	}
+
 	.has-active .earth {
-		opacity: 0.4;
+		opacity: calc(0.4 * var(--sys, 1));
 	}
 
 	.scene.landing .earth {

@@ -141,6 +141,46 @@
 			g.globalAlpha = 1;
 		}
 
+		// ---------- the galaxy: four spiral arms of dots around a dense core ----------
+		const GPHI = -2.73; // turns the arms so one passes through the home system
+		const gdots = (() => {
+			const r = rng(91);
+			const out = [];
+			for (let a = 0; a < 4; a++) {
+				for (let i = 0; i < 340; i++) {
+					out.push({ a, t: Math.pow(r(), 0.8), jt: (r() - 0.5) * 0.45, jr: (r() - 0.5) * 0.07, s: 0.6 + r() * 1.2, o: 0.28 + r() * 0.6, c: r() < 0.12 ? 2 : r() < 0.5 ? 0 : 1 });
+				}
+			}
+			for (let i = 0; i < 320; i++) out.push({ bulge: true, rr: Math.abs(r() + r() + r() - 1.5) * 0.09, th: r() * 6.283, s: 0.6 + r() * 1.2, o: 0.3 + r() * 0.6, c: 0 });
+			return out;
+		})();
+
+		function galaxy(t, ga) {
+			const R = sky.galScale;
+			const gx = sky.galX;
+			const gy = sky.galY;
+			for (const d of gdots) {
+				let x;
+				let y;
+				if (d.bulge) {
+					x = gx + Math.cos(d.th + t * 0.01) * d.rr * R;
+					y = gy + Math.sin(d.th + t * 0.01) * d.rr * R;
+				} else {
+					const th = GPHI + (d.a * Math.PI) / 2 + 2.6 * Math.log(1 + 4 * d.t) + d.jt + t * 0.002 * (1.1 - d.t);
+					const rr = (0.08 + 0.92 * d.t + d.jr) * R;
+					x = gx + Math.cos(th) * rr;
+					y = gy + Math.sin(th) * rr;
+				}
+				if (x < -4 || y < -4 || x > W + 4 || y > H + 4) continue;
+				ctx.globalAlpha = ga * d.o;
+				ctx.fillStyle = d.c === 2 ? C.clay : d.c === 1 ? C.sky : C.cream;
+				ctx.beginPath();
+				ctx.arc(x, y, d.s, 0, 6.283);
+				ctx.fill();
+			}
+			ctx.globalAlpha = 1;
+		}
+
 		// ---------- sizing ----------
 		function resize() {
 			const rect = canvas.getBoundingClientRect();
@@ -228,11 +268,13 @@
 				ctx.save();
 				ctx.translate(mcx - ox * 4 + Math.max(-60, Math.min(60, sky.camX * 0.03)), mcy - oy * 4 + Math.max(-60, Math.min(60, sky.camY * 0.03)));
 				ctx.scale(s, s);
-				ctx.globalAlpha = 1 - 0.68 * z; // quieter once the orbits need to be read
+				ctx.globalAlpha = (1 - 0.68 * z) * (1 - 0.85 * sky.galA); // quieter once the orbits need to be read
 				ctx.drawImage(neb, -neb.width / dpr / 2, -neb.height / dpr / 2, neb.width / dpr, neb.height / dpr);
 				ctx.globalAlpha = 1;
 				ctx.restore();
 			}
+
+			if (sky.galA > 0.01) galaxy(t, sky.galA);
 
 			// stars, nearest layers react to the cursor
 			const near = [];
@@ -279,7 +321,7 @@
 
 					let a = st.a;
 					if (st.tw) a *= 0.62 + 0.38 * Math.sin(t * st.tw + st.ph);
-					a = Math.min(1, a * (1 + prox * 1.4));
+					a = Math.min(1, a * (1 + prox * 1.4)) * (1 - 0.5 * sky.galA);
 					ctx.globalAlpha = a;
 					if (w > 0.02) {
 						// warp: stars stretch into streaks pointing at the middle

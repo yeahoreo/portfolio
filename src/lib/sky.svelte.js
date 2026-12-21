@@ -12,5 +12,9 @@ export const sky = $state({
 	bhY: 0,
 	bhScale: 1, // the black hole grows and shrinks with the zoom
 	zlevel: 1, // current zoom of the solar system
+	galX: 0, // the galaxy core on screen
+	galY: 0,
+	galScale: 0, // galaxy radius in px
+	galA: 0, // 0..1, how much of the galaxy is showing
 	bhOn: 0 // 0..1, how present it is (0 until the full system is open)
 });
