@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import Glyph from '$lib/components/Glyph.svelte';
+	import PlaceholderFrame from '$lib/components/PlaceholderFrame.svelte';
 	import Sun from '$lib/components/Sun.svelte';
 	import Belt from '$lib/components/Belt.svelte';
 	import { sky } from '$lib/sky.svelte.js';
@@ -62,7 +63,7 @@
 		return h % 3 === 0 ? [] : [{ r: 28 + (h % 5), s: 1.6 + (h % 3) * 0.4, dur: 8 + (h % 9) }];
 	};
 	const INTENT_MS = 1100; // hover this long on the home view to open the system
-	const CARD_W = 288;
+	const CARD_W = 304;
 	const K = $derived(Math.min(1.9, 1.25 + 0.04 * Math.max(0, projects.length - 4))); // bigger than the screen so there is somewhere to drift, and more so with more planets
 
 	// halftone shading: a hex grid of dots that grow toward the unlit side of each planet,
@@ -86,11 +87,12 @@
 		}
 		return out;
 	})();
+	const SHADE_D = SHADE.map((d) => `M${(d.x - d.r).toFixed(2)} ${d.y.toFixed(2)}a${d.r.toFixed(2)} ${d.r.toFixed(2)} 0 1 0 ${(d.r * 2).toFixed(2)} 0a${d.r.toFixed(2)} ${d.r.toFixed(2)} 0 1 0 ${(-d.r * 2).toFixed(2)} 0`).join('');
 
 	// the shading dots are drawn lit from the upper left; turning them makes every planet's
 	// day side face the sun wherever it is on its orbit
 	const LIGHT = Math.atan2(-0.62, -0.55);
-	const towardSun = (x, y) => ((Math.atan2(cy - y, cx - x) - LIGHT) * 180) / Math.PI;
+	const towardSun = (x, y) => Math.round((((Math.atan2(cy - y, cx - x) - LIGHT) * 180) / Math.PI) / 4) * 4;
 
 	const MOONS = {
 		'akkas-collection': [{ r: 31, s: 2.1, dur: 12 }],
@@ -274,6 +276,20 @@
 		flight = { x: clampX(-wx * zs), y: clampY(-wy * zs) };
 		vel = { x: 0, y: 0 };
 	}
+
+	const two = (n) => String(n).padStart(2, '0');
+
+	// the thin line that ties the panel to its planet
+	const lead = $derived.by(() => {
+		if (!projects[shown]) return { x1: 0, y1: 0, x2: 0, y2: 0 };
+		const x = px(shown);
+		const y = py(shown);
+		const x2 = card.x < x ? card.x + CARD_W : card.x;
+		const y2 = Math.max(card.y + 14, Math.min(card.y + cardH - 14, y - 34));
+		const d = Math.hypot(x2 - x, y2 - y) || 1;
+		const r = sizeOf(shown) / 2 + 8;
+		return { x1: x + ((x2 - x) / d) * r, y1: y + ((y2 - y) / d) * r, x2, y2 };
+	});
 
 	function enter(i) {
 		if (dragging || landing >= 0) return;
@@ -485,8 +501,10 @@
 						for (let i = 0; i < near.length; i++) {
 							const d = Math.hypot(px(i) - mx, py(i) - my);
 							const t = explore && !dragging && ptr.inside ? Math.max(0, 1 - d / 230) : 0;
-							near[i] += (t - near[i]) * (1 - Math.exp(-dt / 0.2));
-							dist[i] = d;
+							let nx = near[i] + (t - near[i]) * (1 - Math.exp(-dt / 0.2));
+							if (nx < 0.005) nx = 0;
+							if (Math.abs(nx - near[i]) > 0.004 || nx === 0) near[i] = nx;
+							if (nx > 0 && Math.abs(d - dist[i]) > 4) dist[i] = d;
 						}
 
 						// tell the sky where the black hole is, and wake the captions as the ship nears
@@ -494,6 +512,9 @@
 						sky.bhY = r.top + bhS.y;
 						const base = Math.max(0, Math.min(1, (e - 0.88) / 0.12));
 						sky.bhOn = landing >= 0 ? Math.max(0, Math.min(base, sky.bhOn - dt * 3)) : base;
+						sky.originX = r.left + cx;
+						sky.originY = r.top + cy;
+						sky.originOn = true;
 						sky.galX = bhS.x + r.left;
 						sky.galY = bhS.y + r.top;
 						sky.galScale = GAL_R * worldR * zs;
@@ -531,6 +552,7 @@
 			sky.camY = 0;
 			sky.bhOn = 0;
 			sky.galA = 0;
+			sky.originOn = false;
 			sky.zlevel = 1;
 			sky.bhScale = 1;
 			window.removeEventListener('pointermove', onPtr);
@@ -684,9 +706,7 @@
 				<g clip-path="url(#clip-earth)">
 					<path class="emark" d="M24 30q8-6 14 1t10-2M30 47q9 5 18-1" />
 					<g transform="rotate({towardSun(earthX, earthY)} 40 40)">
-						{#each SHADE as d, k (k)}
-							<circle class="shade" cx={d.x} cy={d.y} r={d.r} />
-						{/each}
+						<path class="shade" d={SHADE_D} />
 						<path class="rim" d="M20.9 34.3A19.9 19.9 0 0 1 35.3 20.7" />
 					</g>
 				</g>
@@ -753,9 +773,7 @@
 							<path class="mark" d="M20.4 36H59.6M21.3 47H58.7" />
 						{/if}
 						<g transform="rotate({towardSun(px(i), py(i))} 40 40)">
-							{#each SHADE as d, k (k)}
-								<circle class="shade" cx={d.x} cy={d.y} r={d.r} />
-							{/each}
+							<path class="shade" d={SHADE_D} />
 							<path class="rim" d="M20.9 34.3A19.9 19.9 0 0 1 35.3 20.7" />
 						</g>
 					</g>
@@ -833,22 +851,45 @@
 		<div class="scalebar" aria-hidden="true"><i></i><span>{zs >= 0.3 ? `${(100 / (380 * zs)).toFixed(2)} au` : `${Math.round(4000 / zs).toLocaleString()} ly`}</span></div>
 	</div>
 
+	<svg class="leader" class:show={explore && active >= 0 && !glide} width={W} height={H} aria-hidden="true">
+		{#key shown}
+			<line x1={lead.x1} y1={lead.y1} x2={lead.x2} y2={lead.y2} pathLength="1" />
+		{/key}
+		<circle cx={lead.x2} cy={lead.y2} r="2.6" />
+	</svg>
+
 	<div
 		class="card"
 		class:show={explore && active >= 0}
 		style:transform="translate({card.x}px, {card.y}px)"
-		style:transition={glide ? undefined : 'opacity 0.3s ease, border-color 0.4s ease'}
+		style:transition={glide ? undefined : 'opacity 0.22s ease, border-color 0.4s ease'}
 		style:--planet="var({accentOf(projects[shown], shown)})"
 		bind:clientHeight={cardH}
 		aria-hidden="true"
 	>
+		<i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
 		{#key shown}
-			<div class="content">
-				<h3>{projects[shown]?.title}</h3>
-				<p class="summary">{projects[shown]?.summary}</p>
-				<p class="meta">{projects[shown]?.year} / {projects[shown]?.stack.join(' ')}</p>
-				<p class="open">open case study <Glyph glyph="->" /></p>
-			</div>
+			{#if projects[shown]}
+				<div class="content">
+					<div class="strip">
+						<span>planet {two(shown + 1)} / {two(projects.length)}</span>
+						<span class="state"><b></b>{projects[shown].status ?? (projects[shown].liveUrl ? 'live' : 'in the works')}</span>
+					</div>
+					<div class="shot">
+						<PlaceholderFrame pattern={projects[shown].pattern} accent={accentOf(projects[shown], shown)} image={projects[shown].slides?.[0]?.image} />
+						<span class="sweep"></span>
+					</div>
+					<h3>{projects[shown].title}</h3>
+					<p class="summary">{projects[shown].summary}</p>
+					<div class="chips">
+						<span class="year">{projects[shown].year}</span>
+						{#each projects[shown].stack as item, k (item)}
+							<span style:--k={k}>{item}</span>
+						{/each}
+					</div>
+					<p class="open"><span>click the planet to land</span><Glyph glyph="->" /></p>
+				</div>
+			{/if}
 		{/key}
 	</div>
 </div>
@@ -1192,7 +1233,7 @@
 		font-family: var(--font-mono);
 		font-size: 0.72rem;
 		color: var(--ink-muted);
-		opacity: calc(var(--near, 0) * 1.1);
+		opacity: calc(var(--near, 0) * var(--lod, 1) * 1.1);
 		pointer-events: none;
 	}
 
@@ -1742,19 +1783,43 @@
 		opacity: 0;
 	}
 
+	.leader {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		opacity: 0;
+		transition: opacity 0.2s ease;
+	}
+
+	.leader.show {
+		opacity: 1;
+	}
+
+	.leader line {
+		stroke: var(--ink-soft);
+		stroke-width: 1;
+		stroke-dasharray: 1;
+		animation: draw-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+	}
+
+	.leader circle {
+		fill: var(--ink-strong);
+	}
+
 	.card {
 		position: absolute;
 		left: 0;
 		top: 0;
-		width: 18rem;
-		padding: 1.1rem 1.25rem 1.15rem;
-		background: var(--surface-1);
-		border: 1px solid color-mix(in srgb, var(--planet) 28%, var(--surface-2));
+		z-index: 4;
+		width: 19rem;
+		padding: 0.7rem 0.8rem 0.8rem;
+		background: color-mix(in srgb, var(--surface-1) 96%, transparent);
+		border: 1px solid color-mix(in srgb, var(--planet) 30%, var(--surface-2));
 		opacity: 0;
 		pointer-events: none;
 		transition:
 			transform 0.6s cubic-bezier(0.22, 1, 0.36, 1),
-			opacity 0.3s ease,
+			opacity 0.22s ease,
 			border-color 0.4s ease;
 	}
 
@@ -1762,38 +1827,152 @@
 		opacity: 1;
 	}
 
-	.content {
-		animation: swap 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+	/* corner brackets, the same language as the scan on the planets */
+	.c {
+		position: absolute;
+		width: 11px;
+		height: 11px;
+		border: 0 solid var(--planet);
+		translate: 0 0;
+		transition: translate 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
 	}
 
-	.card h3 {
-		margin: 0 0 0.4rem;
-		font-size: 1.5rem;
+	.tl { left: -5px; top: -5px; border-width: 1.5px 0 0 1.5px; translate: 7px 7px; }
+	.tr { right: -5px; top: -5px; border-width: 1.5px 1.5px 0 0; translate: -7px 7px; }
+	.bl { left: -5px; bottom: -5px; border-width: 0 0 1.5px 1.5px; translate: 7px -7px; }
+	.br { right: -5px; bottom: -5px; border-width: 0 1.5px 1.5px 0; translate: -7px -7px; }
+
+	.card.show .c {
+		translate: 0 0;
 	}
 
-	.summary {
-		margin: 0 0 0.9rem;
-		font-size: 0.95rem;
-		line-height: 1.5;
+	.strip {
+		display: flex;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding-bottom: 0.55rem;
+		font-family: var(--font-mono);
+		font-size: 0.7rem;
+		color: var(--ink-muted);
+	}
+
+	.state {
+		display: flex;
+		align-items: center;
+		gap: 0.45em;
 		color: var(--ink-soft);
 	}
 
-	.meta {
-		margin: 0 0 0.9rem;
+	.state b {
+		width: 5px;
+		height: 5px;
+		border-radius: 50%;
+		background: var(--planet);
+		animation: flash 1.6s ease-in-out infinite;
+	}
+
+	.shot {
+		position: relative;
+		overflow: hidden;
+		animation: swap 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+
+	/* one pass of a scan line over the preview */
+	.sweep {
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: 0;
+		height: 1px;
+		background: var(--ink-strong);
+		opacity: 0;
+		animation: sweep 0.7s 0.1s ease-in-out;
+	}
+
+	.card h3 {
+		margin: 0.75rem 0 0.3rem;
+		font-size: 1.4rem;
+		animation: type 0.4s steps(16, end) backwards;
+	}
+
+	.summary {
+		margin: 0 0 0.75rem;
+		font-size: 0.88rem;
+		line-height: 1.45;
+		color: var(--ink-soft);
+		animation: swap 0.35s 0.08s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+	}
+
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem;
 		font-family: var(--font-mono);
-		font-size: 0.8rem;
-		line-height: 1.5;
-		color: var(--ink-muted);
+		font-size: 0.68rem;
+	}
+
+	.chips span {
+		padding: 0.12rem 0.4rem;
+		border: 1px solid var(--surface-2);
+		color: var(--ink-soft);
+		animation: swap 0.3s calc(0.12s + var(--k, 0) * 0.04s) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+	}
+
+	.chips .year {
+		border-color: color-mix(in srgb, var(--planet) 55%, var(--surface-2));
+		color: var(--ink-strong);
 	}
 
 	.open {
 		display: flex;
 		align-items: center;
-		gap: 0.4em;
-		margin: 0;
+		justify-content: space-between;
+		margin: 0.75rem 0 0;
+		padding-top: 0.6rem;
+		border-top: 1px solid var(--surface-2);
 		font-family: var(--font-mono);
-		font-size: 0.9rem;
+		font-size: 0.74rem;
 		color: var(--ink-strong);
+	}
+
+	@keyframes draw-in {
+		from {
+			stroke-dashoffset: 1;
+		}
+		to {
+			stroke-dashoffset: 0;
+		}
+	}
+
+	@keyframes type {
+		from {
+			clip-path: inset(0 100% 0 0);
+		}
+		to {
+			clip-path: inset(0 0 0 0);
+		}
+	}
+
+	@keyframes sweep {
+		0% {
+			top: 0;
+			opacity: 0.8;
+		}
+		100% {
+			top: 100%;
+			opacity: 0;
+		}
+	}
+
+	@keyframes swap {
+		from {
+			opacity: 0;
+			transform: translateY(0.4rem);
+		}
+	}
+
+	.scene.landing .leader {
+		opacity: 0;
 	}
 
 	@media (prefers-reduced-motion: no-preference) {
@@ -1850,12 +2029,6 @@
 		}
 	}
 
-	@keyframes swap {
-		from {
-			opacity: 0;
-			transform: translateY(0.4rem);
-		}
-	}
 
 	@keyframes slide {
 		to {

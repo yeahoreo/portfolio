@@ -26,7 +26,7 @@
 		const resize = () => {
 			W = window.innerWidth;
 			H = window.innerHeight;
-			dpr = Math.min(2, window.devicePixelRatio || 1);
+			dpr = Math.min(1.25, window.devicePixelRatio || 1);
 			canvas.width = W * dpr;
 			canvas.height = H * dpr;
 		};
@@ -65,6 +65,7 @@
 
 		let id = 0;
 		let last = performance.now();
+		let drawn = ''; // what was last painted, so a resting ship costs nothing
 
 		function ship(len) {
 			ctx.save();
@@ -132,6 +133,13 @@
 				trail = trail.filter((p) => p.age < 0.7);
 				for (const p of pulses) p.age += dt;
 				pulses = pulses.filter((p) => p.age < 0.55);
+
+				const state = `${x.toFixed(1)},${y.toFixed(1)},${ang.toFixed(2)},${alpha.toFixed(2)},${scale.toFixed(2)},${sky.warp.toFixed(2)},${sky.bhOn > 0.5}`;
+				if (state === drawn && !trail.length && !pulses.length) {
+					id = requestAnimationFrame(tick);
+					return;
+				}
+				drawn = state;
 
 				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 				ctx.clearRect(0, 0, W, H);

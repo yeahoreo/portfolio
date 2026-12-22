@@ -1,5 +1,6 @@
 <script>
 	import { onMount } from 'svelte';
+	import { sky } from '$lib/sky.svelte.js';
 
 	// a flat, layered sun: rays, turning dot rings, a boiling halftone surface, drifting
 	// sunspots and the odd flare. no glows or gradients, depth comes from the layers.
@@ -54,8 +55,8 @@
 
 		function draw(t, dt) {
 			const S = Math.max(8, size);
-			const box = S * 3;
-			const dpr = Math.min(2, window.devicePixelRatio || 1);
+			const box = S * 1.6;
+			const dpr = Math.min(1.25, window.devicePixelRatio || 1);
 			const px = Math.round(box * dpr);
 			if (canvas.width !== px) {
 				canvas.width = px;
@@ -194,7 +195,12 @@
 		let last = performance.now();
 		let clock = 0;
 		const tick = (now) => {
-			const dt = Math.min(0.05, (now - last) / 1000);
+			// the sun moves slowly, 30 frames a second is plenty
+			if (now - last < (sky.lite ? 48 : 31)) {
+				id = requestAnimationFrame(tick);
+				return;
+			}
+			const dt = Math.min(0.08, (now - last) / 1000);
 			last = now;
 			if (!document.hidden) {
 				clock += reduced ? 0 : dt;
@@ -212,10 +218,10 @@
 <style>
 	canvas {
 		position: absolute;
-		left: -100%;
-		top: -100%;
-		width: 300%;
-		height: 300%;
+		left: -30%;
+		top: -30%;
+		width: 160%;
+		height: 160%;
 		pointer-events: none;
 	}
 </style>

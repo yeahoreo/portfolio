@@ -16,5 +16,9 @@ export const sky = $state({
 	galY: 0,
 	galScale: 0, // galaxy radius in px
 	galA: 0, // 0..1, how much of the galaxy is showing
+	lite: false, // set when the machine is struggling: fewer extras, slower redraws
+	originX: 0, // screen position of the solar system's centre, so space objects can be anchored to it
+	originY: 0,
+	originOn: false,
 	bhOn: 0 // 0..1, how present it is (0 until the full system is open)
 });

@@ -181,17 +181,27 @@
 			ctx.globalAlpha = 1;
 		}
 
-		// ---------- comets: slow, with a tail of dots streaming behind ----------
+		// ---------- comets: they live in the space around the system, so zooming and drifting
+		// move them like everything else ----------
 		let comet = null;
 		let nextComet = 2;
+		const view = () => ({
+			ox: sky.originOn ? sky.originX : W / 2,
+			oy: sky.originOn ? sky.originY : H / 2,
+			z: sky.originOn ? sky.zlevel : 1
+		});
 		function cometFrame(dt) {
 			nextComet -= dt;
+			const { ox: vx0, oy: vy0, z } = view();
 			if (!comet && nextComet <= 0) {
 				const left = Math.random() < 0.5;
 				const sp = 46 + Math.random() * 36;
 				const ang = (left ? 0.12 : Math.PI - 0.12) + (Math.random() - 0.5) * 0.45;
-				comet = { x: left ? -40 : W + 40, y: H * (0.1 + Math.random() * 0.6), vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, age: 0 };
-				nextComet = 9 + Math.random() * 12;
+				// enters from the edge of what is on screen now, then stays put in space
+				const sx0 = left ? -40 : W + 40;
+				const sy0 = H * (0.1 + Math.random() * 0.6);
+				comet = { x: (sx0 - vx0) / z, y: (sy0 - vy0) / z, vx: (Math.cos(ang) * sp) / z, vy: (Math.sin(ang) * sp) / z, age: 0 };
+				nextComet = 12 + Math.random() * 14;
 			}
 			if (!comet) return;
 			comet.age += dt;
@@ -200,24 +210,24 @@
 			const len = Math.hypot(comet.vx, comet.vy);
 			const ux = comet.vx / len;
 			const uy = comet.vy / len;
-			const cxp = comet.x + sky.camX * 0.18;
-			const cyp = comet.y + sky.camY * 0.18;
-			const fade = Math.min(1, comet.age / 1.5);
+			const cxp = vx0 + comet.x * z;
+			const cyp = vy0 + comet.y * z;
+			const k0 = Math.max(0.25, Math.min(2, Math.pow(z, 0.8)));
+			const fade = Math.min(1, comet.age / 1.5) * Math.min(1, (28 - comet.age) / 3);
 			ctx.fillStyle = C.cream;
-			for (let i = 1; i < 70; i++) {
-				const k = i / 70;
+			for (let i = 1; i < 36; i++) {
+				const k = i / 36;
 				const spread = (hash(i, 3, 17) - 0.5) * 16 * k; // fixed scatter, so the tail stays straight
-				ctx.globalAlpha = fade * 0.55 * (1 - k) * (1 - k);
-				ctx.beginPath();
-				ctx.arc(cxp - ux * k * 190 - uy * spread, cyp - uy * k * 190 + ux * spread, 1.9 * (1 - k) + 0.4, 0, 6.283);
-				ctx.fill();
+				ctx.globalAlpha = Math.max(0, fade) * 0.55 * (1 - k) * (1 - k);
+				const r = (1.9 * (1 - k) + 0.5) * k0;
+				ctx.fillRect(cxp + (-ux * k * 190 - uy * spread) * k0 - r, cyp + (-uy * k * 190 + ux * spread) * k0 - r, r * 2, r * 2);
 			}
-			ctx.globalAlpha = fade;
+			ctx.globalAlpha = Math.max(0, fade);
 			ctx.fillStyle = C.strong;
 			ctx.beginPath();
-			ctx.arc(cxp, cyp, 2.6, 0, 6.283);
+			ctx.arc(cxp, cyp, 2.6 * k0, 0, 6.283);
 			ctx.fill();
-			if (comet.age > 4 && (comet.x < -250 || comet.x > W + 250 || comet.y < -250 || comet.y > H + 250)) comet = null;
+			if (comet.age > 28) comet = null;
 		}
 
 		// ---------- dust close to the camera: moves the most, streaks when you drift fast ----------
@@ -260,7 +270,7 @@
 			const rect = canvas.getBoundingClientRect();
 			W = Math.max(1, Math.round(rect.width));
 			H = Math.max(1, Math.round(rect.height));
-			dpr = Math.min(2, window.devicePixelRatio || 1);
+			dpr = Math.min(1, window.devicePixelRatio || 1);
 			canvas.width = W * dpr;
 			canvas.height = H * dpr;
 			buildNebula();
@@ -505,7 +515,7 @@
 			}
 
 			if (!reduced) cometFrame(dt);
-			dustFrame(t, dt, ox, oy);
+			if (!sky.lite) dustFrame(t, dt, ox, oy);
 
 			// shooting star
 			if (shot) {
@@ -549,8 +559,24 @@
 			let last = performance.now();
 			let clock = 0;
 
+			let slow = 0; // seconds spent running badly
+			let seen = performance.now();
+			let prevCam = 0;
 			const tick = (now) => {
-				const dt = Math.min(0.05, (now - last) / 1000);
+				const frameGap = Math.min(0.25, (now - seen) / 1000);
+				seen = now;
+				if (!document.hidden && !sky.lite) {
+					slow = frameGap > 0.028 ? slow + frameGap : Math.max(0, slow - frameGap);
+					if (slow > 2.5) sky.lite = true;
+				}
+				const cam = sky.camX + sky.camY + sky.zlevel * 1000;
+				const busy = warpT >= 0 || diveS > 0.01 || Math.abs(cam - prevCam) > 0.5;
+				if (!busy && now - last < (sky.lite ? 48 : 31)) {
+					id = requestAnimationFrame(tick);
+					return;
+				}
+				prevCam = cam;
+				const dt = Math.min(0.08, (now - last) / 1000);
 				last = now;
 				if (!document.hidden && W > 1) {
 					clock += dt;
