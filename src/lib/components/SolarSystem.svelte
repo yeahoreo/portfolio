@@ -5,6 +5,7 @@
 	import PlaceholderFrame from '$lib/components/PlaceholderFrame.svelte';
 	import Sun from '$lib/components/Sun.svelte';
 	import Belt from '$lib/components/Belt.svelte';
+	import GalaxyMap from '$lib/components/GalaxyMap.svelte';
 	import { sky } from '$lib/sky.svelte.js';
 
 	// explore=false: small planets riding the cookie rings (home). explore=true: the full
@@ -133,6 +134,12 @@
 	let dist = $state(Array.from({ length: SLOTS }, () => 999));
 	let sNear = $state([0, 0, 0, 0]); // how close the ship is to the hidden things
 	let pendingSys = -1; // a star we are flying to
+	let mapOpen = $state(false);
+	let found = $state({}); // hidden things logged so far, kept in this browser
+	let toast = $state('');
+	let toastTimer = 0;
+	let jumpTimer = 0;
+	let heading = $state(0);
 	let sceneEl;
 	let drag = null;
 	let vel = { x: 0, y: 0 };
@@ -175,10 +182,10 @@
 	// from the home system.
 	const GAL_R = 16;
 	const SECRETS = [
-		{ id: 'bh', x: -9.0, y: -3.2 }, // the galactic core
-		{ id: 'pulsar', x: -6.2, y: 5.0 },
-		{ id: 'jb', x: 7.0, y: -5.4 }, // j1407b around its own star
-		{ id: 'qs', x: 4.6, y: 9.2 } // a quasi-star
+		{ id: 'bh', x: -9.0, y: -3.2, name: 'galactic core', fact: 'a black hole. nothing gets out, not even light.' },
+		{ id: 'pulsar', x: -6.2, y: 5.0, name: 'pulsar', fact: 'a spinning neutron star sweeping its beam like a lighthouse.' },
+		{ id: 'jb', x: 7.0, y: -5.4, name: 'j1407b', fact: 'a giant planet with rings roughly 200x bigger than saturn\'s.' },
+		{ id: 'qs', x: 4.6, y: 9.2, name: 'quasi-star', fact: 'a theoretical giant star with a black hole inside it.' }
 	];
 	const starPos = (n) => {
 		if (n === 0) return { x: 0, y: 0 };
@@ -213,6 +220,43 @@
 		if (!explore || landing >= 0) return;
 		zt = Math.max(0.05, Math.min(3.2, zt * f));
 		zAnchor = { x: ax, y: ay };
+	}
+
+	const view = $derived({
+		x: org.x - cam.x / (zs * worldR || 1),
+		y: org.y - cam.y / (zs * worldR || 1)
+	});
+
+	function discover(o) {
+		if (found[o.id]) return;
+		found[o.id] = true;
+		toast = `signal logged: ${o.name}`;
+		clearTimeout(toastTimer);
+		toastTimer = setTimeout(() => (toast = ''), 3200);
+		try {
+			localStorage.setItem('oreo-found', JSON.stringify(found));
+		} catch {
+			// private browsing: the log just lasts for this visit
+		}
+	}
+
+	// fast travel from the map: a short burst of warp while the camera covers the distance
+	function goTo(x, y) {
+		mapOpen = false;
+		pendingSys = -1;
+		flight = { w: { x, y } };
+		vel = { x: 0, y: 0 };
+		zt = 1;
+		zAnchor = { x: 0, y: 0 };
+		sky.dive = 0.6;
+		clearTimeout(jumpTimer);
+		jumpTimer = setTimeout(() => (sky.dive = 0), 650);
+	}
+
+	function goStar(n) {
+		if (n === sysIdx) return goTo(starPos(n).x, starPos(n).y);
+		mapOpen = false;
+		warpTo(n);
 	}
 
 	function warpTo(n) {
@@ -269,12 +313,8 @@
 		dragging = false;
 	}
 
-	function mapClick(ev) {
-		const r = ev.currentTarget.getBoundingClientRect();
-		const wx = ((ev.clientX - r.left) / r.width - 0.5) * 150 / msc;
-		const wy = ((ev.clientY - r.top) / r.height - 0.5) * mapH / msc;
-		flight = { x: clampX(-wx * zs), y: clampY(-wy * zs) };
-		vel = { x: 0, y: 0 };
+	function mapClick() {
+		mapOpen = true;
 	}
 
 	const two = (n) => String(n).padStart(2, '0');
@@ -382,6 +422,11 @@
 	onMount(() => {
 		reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 		sky.ship = true;
+		try {
+			found = JSON.parse(localStorage.getItem('oreo-found') ?? '{}') || {};
+		} catch {
+			found = {};
+		}
 
 		const onPtr = (ev) => {
 			ptr.x = ev.clientX;
@@ -390,7 +435,10 @@
 		};
 		const onOut = () => (ptr.inside = false);
 		const onKey = (ev) => {
-			if (ev.key === 'Escape' && landing >= 0) {
+			if (ev.key === 'Escape' && mapOpen) {
+				ev.stopImmediatePropagation();
+				mapOpen = false;
+			} else if (ev.key === 'Escape' && landing >= 0) {
 				ev.stopImmediatePropagation();
 				active = -1;
 				cancelLanding();
@@ -399,7 +447,9 @@
 		const onZoomKey = (ev) => {
 			if (!explore || ev.metaKey || ev.ctrlKey || ev.altKey) return;
 			if (ev.target?.closest?.('input, textarea, select, [contenteditable]')) return;
-			if (ev.key === '+' || ev.key === '=') zoomBy(1.25);
+			if (ev.key === 'm' || ev.key === 'M') mapOpen = !mapOpen;
+			else if (mapOpen) return;
+			else if (ev.key === '+' || ev.key === '=') zoomBy(1.25);
 			else if (ev.key === '-' || ev.key === '_') zoomBy(0.8);
 			else if (ev.key === '0') zt = 1;
 		};
@@ -420,6 +470,7 @@
 
 		let id = 0;
 		if (!reduced) {
+			let lastView = { x: 0, y: 0 };
 			let speed = 1; // orbit speed, eased toward a stop while something is hovered
 			let p = explore ? 1 : 0; // linear progress of the layout change
 			let last = performance.now();
@@ -475,8 +526,8 @@
 						vel = { x: 0, y: 0 };
 					} else if (!drag) {
 						if (flight) {
-							const tx = flight.i != null ? -Math.cos(angles[flight.i]) * erx(flight.i) * zs : flight.x;
-							const ty = flight.i != null ? -Math.sin(angles[flight.i]) * erx(flight.i) * RATIO * zs : flight.y;
+							const tx = flight.i != null ? -Math.cos(angles[flight.i]) * erx(flight.i) * zs : flight.w ? -(flight.w.x - org.x) * worldR * zs : flight.x;
+							const ty = flight.i != null ? -Math.sin(angles[flight.i]) * erx(flight.i) * RATIO * zs : flight.w ? -(flight.w.y - org.y) * worldR * zs : flight.y;
 							const k = 1 - Math.exp(-dt / (landing >= 0 ? 0.1 : 0.4)); // a landing centres the planet quickly
 							cam.x += (clampX(tx) - cam.x) * k;
 							cam.y += (clampY(ty) - cam.y) * k;
@@ -512,6 +563,13 @@
 						sky.bhY = r.top + bhS.y;
 						const base = Math.max(0, Math.min(1, (e - 0.88) / 0.12));
 						sky.bhOn = landing >= 0 ? Math.max(0, Math.min(base, sky.bhOn - dt * 3)) : base;
+						if (drag || (flight && Math.hypot(view.x - lastView.x, view.y - lastView.y) > 0.01)) {
+							const dx = view.x - lastView.x;
+							const dy = view.y - lastView.y;
+							if (Math.hypot(dx, dy) > 0.002) heading = ((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360;
+						}
+						lastView = { x: view.x, y: view.y };
+
 						sky.originX = r.left + cx;
 						sky.originY = r.top + cy;
 						sky.originOn = true;
@@ -524,6 +582,8 @@
 							const d = Math.hypot(spots[k].x - mx, spots[k].y - my);
 							const tgt = explore && !dragging && ptr.inside ? Math.max(0, 1 - d / (k ? 240 : 200)) : 0;
 							sNear[k] += (tgt - sNear[k]) * (1 - Math.exp(-dt / 0.25));
+							// you have to actually visit: not from the far galaxy view
+							if (tgt > 0.35 && zs >= 0.25) discover(SECRETS[k]);
 						}
 					}
 
@@ -553,6 +613,8 @@
 			sky.bhOn = 0;
 			sky.galA = 0;
 			sky.originOn = false;
+			clearTimeout(toastTimer);
+			clearTimeout(jumpTimer);
 			sky.zlevel = 1;
 			sky.bhScale = 1;
 			window.removeEventListener('pointermove', onPtr);
@@ -798,7 +860,8 @@
 		</a>
 	{/each}
 
-	<div class="map" class:show={explore} onpointerdown={(ev) => ev.stopPropagation()} aria-hidden="true">
+	<div class="map" class:show={explore} onpointerdown={(ev) => ev.stopPropagation()}>
+		<span class="mkey">map [m]</span>
 		<svg viewBox="0 0 150 {mapH}" onclick={mapClick} role="presentation">
 			{#each projects as project, i (project.slug)}
 				<ellipse class="mo" cx="75" cy={mapH / 2} rx={erx(i) * msc} ry={erx(i) * msc * RATIO} />
@@ -841,7 +904,8 @@
 			{/if}
 		</svg>
 	</div>
-	<p class="hint" class:show={explore}>drag to drift / scroll to zoom / space to warp</p>
+	<p class="hint" class:show={explore}>drag to drift / scroll to zoom / space to warp / m for map</p>
+	<p class="toast" class:show={toast} role="status">{toast}</p>
 
 	<div class="zoomctl" class:show={explore} onpointerdown={(ev) => ev.stopPropagation()}>
 		<div class="btns">
@@ -893,6 +957,21 @@
 		{/key}
 	</div>
 </div>
+
+<GalaxyMap
+	open={mapOpen && explore}
+	core={{ x: SECRETS[0].x, y: SECRETS[0].y }}
+	radius={GAL_R}
+	secrets={SECRETS}
+	{found}
+	stars={systemsList.map((sys, n) => ({ name: sys.name, ...starPos(n) }))}
+	current={sysIdx}
+	{view}
+	{heading}
+	onclose={() => (mapOpen = false)}
+	ongo={goTo}
+	onstar={goStar}
+/>
 
 <style>
 	.scene {
@@ -1242,6 +1321,44 @@
 	.planet.active .scan,
 	.planet.active .brackets {
 		opacity: 0;
+	}
+
+	.mkey {
+		position: absolute;
+		right: 0;
+		bottom: calc(100% + 0.35rem);
+		font-family: var(--font-mono);
+		font-size: 0.7rem;
+		color: var(--ink-muted);
+	}
+
+	.map svg:hover {
+		background: var(--surface-1);
+	}
+
+	.toast {
+		position: absolute;
+		left: 50%;
+		bottom: 3.4rem;
+		margin: 0;
+		padding: 0.45rem 0.9rem;
+		translate: -50% 0.6rem;
+		border: 1px solid var(--surface-2);
+		background: var(--surface-1);
+		font-family: var(--font-mono);
+		font-size: 0.8rem;
+		color: var(--ink-strong);
+		white-space: nowrap;
+		opacity: 0;
+		pointer-events: none;
+		transition:
+			opacity 0.4s ease,
+			translate 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.toast.show {
+		opacity: 1;
+		translate: -50% 0;
 	}
 
 	.map {
