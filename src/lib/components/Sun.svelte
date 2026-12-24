@@ -196,7 +196,7 @@
 		let clock = 0;
 		const tick = (now) => {
 			// the sun moves slowly, 30 frames a second is plenty
-			if (now - last < (sky.lite ? 48 : 31)) {
+			if (sky.covered || now - last < (sky.lite ? 90 : 40)) {
 				id = requestAnimationFrame(tick);
 				return;
 			}

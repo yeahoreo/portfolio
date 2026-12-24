@@ -6,6 +6,8 @@
 	import Sun from '$lib/components/Sun.svelte';
 	import Belt from '$lib/components/Belt.svelte';
 	import GalaxyMap from '$lib/components/GalaxyMap.svelte';
+	import { settings } from '$lib/settings.svelte.js';
+	import { sfx } from '$lib/audio.js';
 	import { sky } from '$lib/sky.svelte.js';
 
 	// explore=false: small planets riding the cookie rings (home). explore=true: the full
@@ -38,7 +40,6 @@
 	});
 	const projects = $derived(systemsList[Math.min(sysIdx, systemsList.length - 1)].list);
 
-	const RATIO = 0.52; // orbit height / width in the full view, a gentle tilt
 	// everything below is computed from how many projects there are, so adding one to
 	// site.js just adds another planet on a new outer orbit and the system grows to fit
 	const SIZES = [34, 40, 36, 30];
@@ -109,6 +110,8 @@
 
 	let W = $state(0);
 	let H = $state(0);
+	// orbit height / width in the full view: a gentle tilt, taller on portrait screens
+	const RATIO = $derived(H > W ? 1.15 : 0.52);
 	let cardH = $state(150);
 	let e = $state(explore ? 1 : 0); // eased 0..1 blend between the two layouts
 	const SLOTS = Math.max(allProjects.length, SYSTEM_SIZE);
@@ -134,12 +137,18 @@
 	let dist = $state(Array.from({ length: SLOTS }, () => 999));
 	let sNear = $state([0, 0, 0, 0]); // how close the ship is to the hidden things
 	let pendingSys = -1; // a star we are flying to
+	let touch = $state(false); // no hover: tap to scan, tap again to land
+	let tapped = -1;
+	const fingers = new Map();
+	let pinch = 0;
 	let mapOpen = $state(false);
 	let found = $state({}); // hidden things logged so far, kept in this browser
 	let toast = $state('');
 	let toastTimer = 0;
 	let jumpTimer = 0;
 	let heading = $state(0);
+	let mapAngles = $state([]); // angles for the mini-map, refreshed a few times a second
+	let mapAge = 1;
 	let sceneEl;
 	let drag = null;
 	let vel = { x: 0, y: 0 };
@@ -151,15 +160,17 @@
 	let intentTimer = 0;
 
 	const v = $derived(Math.min(W, H) / 100);
-	const reach = $derived(Math.max(120, Math.min(W / 2 - 70, (H / 2 - 56) / RATIO)));
-	const cx = $derived(lerp(W - 24 * v, W / 2, e) + cam.x * e);
-	const cy = $derived(H / 2 + cam.y * e);
+	const narrow = $derived(W > 0 && W < 640); // phones
+	const reach = $derived(Math.max(120, Math.min(W / 2 - (narrow ? 38 : 70), (H / 2 - 56) / RATIO)));
+	const cx = $derived(lerp(narrow ? W * 0.7 : W - 24 * v, W / 2, e) + cam.x * e);
+	const cy = $derived(lerp(narrow ? H * 0.17 : H / 2, H / 2, e) + cam.y * e);
+	const amb = $derived(narrow ? 0.6 : 1);
 	const ratio = $derived(lerp(1, RATIO, e));
 	const erx = (i) => reach * K * radFrac(i); // orbit radius in the full view
-	const rx = (i) => lerp(ambFrac(i) * v, erx(i) * zs, e);
+	const rx = (i) => lerp(ambFrac(i) * v * amb, erx(i) * zs, e);
 	const worldR = $derived(reach * K * radFrac(Math.max(0, projects.length - 1)));
 	const msc = $derived(150 / (2 * worldR * 1.08)); // mini-map scale
-	const mapH = 150 * RATIO;
+	const mapH = $derived(150 * RATIO);
 	// the whole map is far bigger than the system: secrets live several system-widths out
 	const limX = $derived(worldR * 26 * zs); // the whole galaxy
 	const limY = $derived(worldR * 26 * zs);
@@ -169,8 +180,8 @@
 	const py = (i) => cy + Math.sin(angles[i]) * rx(i) * ratio;
 	const zk = $derived(lerp(1, Math.pow(zs, 0.6), e)); // planets grow slower than distances so they stay clickable
 	const sizeOf = (i) => SIZES[i % 4] * lerp(0.72, 1, e) * zk;
-	const sunSize = $derived(lerp(21 * v, 104 * zk, e));
-	const earthR = $derived(lerp(14.7 * v, reach * K * 0.2 * zs, e));
+	const sunSize = $derived(lerp(21 * v * amb, 104 * zk * (narrow ? 0.58 : 1), e));
+	const earthR = $derived(lerp(14.7 * v * amb, reach * K * 0.2 * zs, e));
 	const earthSize = $derived(lerp(11, 17, e) * zk);
 	const earthX = $derived(cx + Math.cos(earthA) * earthR);
 	const earthY = $derived(cy + Math.sin(earthA) * earthR * ratio);
@@ -230,6 +241,7 @@
 	function discover(o) {
 		if (found[o.id]) return;
 		found[o.id] = true;
+		sfx('found');
 		toast = `signal logged: ${o.name}`;
 		clearTimeout(toastTimer);
 		toastTimer = setTimeout(() => (toast = ''), 3200);
@@ -242,6 +254,7 @@
 
 	// fast travel from the map: a short burst of warp while the camera covers the distance
 	function goTo(x, y) {
+		sfx('warp');
 		mapOpen = false;
 		pendingSys = -1;
 		flight = { w: { x, y } };
@@ -286,8 +299,22 @@
 		vel = { x: 0, y: 0 };
 	}
 
+	function pinchState() {
+		const [a, b] = [...fingers.values()];
+		return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+	}
+
 	function down(ev) {
 		if (!explore || landing >= 0) return;
+		fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+		tapped = -1;
+		if (fingers.size === 2) {
+			ev.currentTarget.setPointerCapture(ev.pointerId);
+			pinch = pinchState().d;
+			drag = null;
+			dragging = false;
+			return;
+		}
 		drag = { x: ev.clientX, y: ev.clientY, t: performance.now() };
 		dragging = true;
 		flight = null;
@@ -297,6 +324,14 @@
 	}
 
 	function move(ev) {
+		if (fingers.has(ev.pointerId)) fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+		if (fingers.size === 2 && pinch) {
+			const p = pinchState();
+			const r = sceneEl.getBoundingClientRect();
+			zoomBy(p.d / pinch, p.x - r.left - W / 2, p.y - r.top - H / 2);
+			pinch = p.d;
+			return;
+		}
 		if (!drag) return;
 		const now = performance.now();
 		const dt = Math.max(1, now - drag.t) / 1000;
@@ -308,7 +343,9 @@
 		drag = { x: ev.clientX, y: ev.clientY, t: now };
 	}
 
-	function up() {
+	function up(ev) {
+		fingers.delete(ev.pointerId);
+		if (fingers.size < 2) pinch = 0;
 		drag = null;
 		dragging = false;
 	}
@@ -340,15 +377,17 @@
 			clearTimeout(glideTimer);
 			glideTimer = setTimeout(() => (glide = false), 800);
 		}
+		if (active !== i) sfx('hover');
 		active = i;
 		lastShown = i;
-		if (!explore) {
+		if (!explore && !touch) {
 			clearTimeout(intentTimer);
 			intentTimer = setTimeout(() => onexplore?.(), INTENT_MS);
 		}
 	}
 
 	function leave(i) {
+		if (touch) return; // a finger lifting is not a hover ending
 		if (active === i) active = -1;
 		clearTimeout(intentTimer);
 	}
@@ -371,6 +410,7 @@
 
 	function land(i, href) {
 		if (landing >= 0) return;
+		sfx('land');
 		landing = i;
 		sky.landing = true;
 		active = i;
@@ -389,6 +429,13 @@
 	}
 
 	function click(ev, i) {
+		// on touch the first tap scans the planet, the second one lands
+		if (explore && touch && tapped !== i) {
+			ev.preventDefault();
+			tapped = i;
+			enter(i);
+			return;
+		}
 		if (explore && !reduced && ev.button === 0 && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey) {
 			ev.preventDefault();
 			land(i, `/projects/${projects[i].slug}`);
@@ -407,6 +454,11 @@
 	});
 
 	$effect(() => {
+		sky.covered = mapOpen && explore;
+		if (sky.covered) sfx('open');
+	});
+
+	$effect(() => {
 		sky.zoom = e;
 		sky.camX = cam.x * e;
 		sky.camY = cam.y * e;
@@ -422,6 +474,7 @@
 	onMount(() => {
 		reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 		sky.ship = true;
+		touch = window.matchMedia('(hover: none)').matches;
 		try {
 			found = JSON.parse(localStorage.getItem('oreo-found') ?? '{}') || {};
 		} catch {
@@ -480,8 +533,13 @@
 				last = now;
 
 				if (W > 0 && !document.hidden) {
-					speed += ((active >= 0 || earthHot ? 0 : 1) - speed) * (1 - Math.exp(-dt / 0.4));
+					speed += ((active >= 0 || earthHot || settings.calm ? 0 : 1) - speed) * (1 - Math.exp(-dt / 0.4));
 					earthA += ((Math.PI * 2) / 46) * speed * dt;
+					mapAge += dt;
+					if (mapAge > 0.25) {
+						mapAge = 0;
+						mapAngles = angles.slice();
+					}
 					for (let i = 0; i < angles.length; i++) {
 						angles[i] += ((Math.PI * 2) / periodOf(i)) * speed * dt;
 					}
@@ -613,6 +671,7 @@
 			sky.bhOn = 0;
 			sky.galA = 0;
 			sky.originOn = false;
+			sky.covered = false;
 			clearTimeout(toastTimer);
 			clearTimeout(jumpTimer);
 			sky.zlevel = 1;
@@ -632,6 +691,8 @@
 	class="scene"
 	class:fill
 	class:explore
+	class:ready={W > 0}
+	class:touch
 	class:has-active={active >= 0}
 	class:landing={landing >= 0}
 	bind:clientWidth={W}
@@ -641,9 +702,11 @@
 	style:--sys={1 - gaS}
 	style:--mb={mb}
 >
-	<div class="beltwrap" style:opacity={1 - gaS}>
-		<Belt {cx} {cy} rx={beltR} ry={beltR * ratio} width={W} height={H} scale={zk * lerp(0.8, 1, e)} />
-	</div>
+	{#if !sky.lite}
+		<div class="beltwrap" style:opacity={1 - gaS}>
+			<Belt {cx} {cy} rx={beltR} ry={beltR * ratio} width={W} height={H} scale={zk * lerp(0.8, 1, e)} />
+		</div>
+	{/if}
 
 	<svg class="orbits" width={W} height={H} viewBox="0 0 {W || 1} {H || 1}" aria-hidden="true">
 		{#each projects as project, i (project.slug)}
@@ -870,15 +933,15 @@
 			{#each projects as project, i (project.slug)}
 				<circle
 					class="mp"
-					cx={75 + Math.cos(angles[i]) * erx(i) * msc}
-					cy={mapH / 2 + Math.sin(angles[i]) * erx(i) * msc * RATIO}
+					cx={75 + Math.cos(mapAngles[i] ?? angles[i]) * erx(i) * msc}
+					cy={mapH / 2 + Math.sin(mapAngles[i] ?? angles[i]) * erx(i) * msc * RATIO}
 					r="2.6"
 					style:--planet="var({accentOf(project, i)})"
 				/>
 				<circle
 					class="mh"
-					cx={75 + Math.cos(angles[i]) * erx(i) * msc}
-					cy={mapH / 2 + Math.sin(angles[i]) * erx(i) * msc * RATIO}
+					cx={75 + Math.cos(mapAngles[i] ?? angles[i]) * erx(i) * msc}
+					cy={mapH / 2 + Math.sin(mapAngles[i] ?? angles[i]) * erx(i) * msc * RATIO}
 					r="8"
 					onclick={(ev) => {
 						ev.stopPropagation();
@@ -904,7 +967,7 @@
 			{/if}
 		</svg>
 	</div>
-	<p class="hint" class:show={explore}>drag to drift / scroll to zoom / space to warp / m for map</p>
+	<p class="hint" class:show={explore}>{touch ? 'drag to drift / pinch to zoom / tap a planet twice' : 'drag to drift / scroll to zoom / space to warp / m for map'}</p>
 	<p class="toast" class:show={toast} role="status">{toast}</p>
 
 	<div class="zoomctl" class:show={explore} onpointerdown={(ev) => ev.stopPropagation()}>
@@ -951,7 +1014,7 @@
 							<span style:--k={k}>{item}</span>
 						{/each}
 					</div>
-					<p class="open"><span>click the planet to land</span><Glyph glyph="->" /></p>
+					<p class="open"><span>{touch ? 'tap the planet again to land' : 'click the planet to land'}</span><Glyph glyph="->" /></p>
 				</div>
 			{/if}
 		{/key}
@@ -1359,6 +1422,69 @@
 	.toast.show {
 		opacity: 1;
 		translate: -50% 0;
+	}
+
+	/* before the page is measured everything would sit in the corner, so stay hidden */
+	.scene:not(.ready) {
+		visibility: hidden;
+	}
+
+	.scene {
+		transition: opacity 0.4s ease;
+	}
+
+	.scene:not(.ready) {
+		opacity: 0;
+	}
+
+	/* touch: the panel docks to the bottom of the screen */
+	.scene.touch .card {
+		transform: none !important;
+		top: auto;
+		left: 50%;
+		bottom: 4.5rem;
+		translate: -50% 0;
+		max-width: calc(100% - 1.5rem);
+	}
+
+	.scene.touch .leader,
+	.scene.touch .scan,
+	.scene.touch .olabel {
+		display: none;
+	}
+
+	/* the docked panel takes the bottom of the screen, so the controls step aside */
+	.scene.touch.has-active .map,
+	.scene.touch.has-active .zoomctl {
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	@media (max-width: 640px) {
+		.card .shot,
+		.card .summary {
+			display: none;
+		}
+
+		.scene.fill:not(.explore) {
+			opacity: 0.55;
+		}
+
+		.map {
+			width: 104px !important;
+			right: 0.75rem !important;
+			bottom: 4rem !important;
+		}
+
+		.zoomctl {
+			left: 0.75rem !important;
+			bottom: 4rem !important;
+		}
+
+		.mkey,
+		.hint {
+			display: none;
+		}
 	}
 
 	.map {

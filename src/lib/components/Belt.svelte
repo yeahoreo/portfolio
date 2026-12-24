@@ -37,7 +37,7 @@
 			id = requestAnimationFrame(tick);
 			const next = `${cx | 0},${cy | 0},${rx | 0},${ry | 0},${width},${height}`;
 			// redraw at once if the view moved, otherwise the slow drift only needs ~24 fps
-			if (next === key && now - last < (sky.lite ? 80 : 40)) return;
+			if (sky.covered || (next === key && now - last < 50)) return;
 			const dt = Math.min(0.1, (now - last) / 1000);
 			last = now;
 			key = next;

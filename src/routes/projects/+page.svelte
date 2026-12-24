@@ -129,18 +129,6 @@
 		color: var(--ink-soft);
 	}
 
-	/* no hover on touch, and not enough room on a phone: the list is the page there */
-	@media (hover: none), (max-width: 760px) {
-		.orbit-view,
-		.toggle {
-			display: none;
-		}
-
-		.grid {
-			display: grid;
-		}
-	}
-
 	@media (max-width: 850px) {
 		.gallery {
 			padding: 0 var(--gutter-narrow) 4rem;

@@ -20,5 +20,6 @@ export const sky = $state({
 	originX: 0, // screen position of the solar system's centre, so space objects can be anchored to it
 	originY: 0,
 	originOn: false,
+	covered: false, // the full map is open, so the sky behind it can rest
 	bhOn: 0 // 0..1, how present it is (0 until the full system is open)
 });

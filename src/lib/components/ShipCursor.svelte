@@ -1,13 +1,14 @@
 <script>
 	import { onMount } from 'svelte';
 	import { sky } from '$lib/sky.svelte.js';
+	import { settings } from '$lib/settings.svelte.js';
 
 	let canvas;
 	let fine = $state(false);
 
 	// hide the system cursor only while the ship is the cursor
 	$effect(() => {
-		document.documentElement.classList.toggle('ship', sky.ship && fine);
+		document.documentElement.classList.toggle('ship', sky.ship && fine && settings.ship);
 		return () => document.documentElement.classList.remove('ship');
 	});
 
@@ -109,7 +110,7 @@
 			const dt = Math.min(0.05, (now - last) / 1000);
 			last = now;
 
-			if (sky.ship && !document.hidden) {
+			if (sky.ship && settings.ship && !document.hidden) {
 				const px = x;
 				const py = y;
 				const k = 1 - Math.exp(-dt / 0.05);
@@ -193,6 +194,7 @@
 				scale = scale0;
 				ctx.globalAlpha = 1;
 			} else {
+				drawn = '';
 				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 				ctx.clearRect(0, 0, W, H);
 			}

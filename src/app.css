@@ -301,3 +301,13 @@ hr {
 		font-size: 87.5%;
 	}
 }
+
+/* performance and calm mode: stop the decorative art from repainting */
+html.lite .sat,
+html.lite .clouds,
+html.lite .ringsat,
+html.lite .spark,
+html.lite .pbeam,
+html.lite .qh {
+	animation-play-state: paused !important;
+}

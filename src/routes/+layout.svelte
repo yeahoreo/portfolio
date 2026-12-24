@@ -15,6 +15,9 @@
 	import SpaceBackdrop from '$lib/components/SpaceBackdrop.svelte';
 	import ShipCursor from '$lib/components/ShipCursor.svelte';
 	import { sky } from '$lib/sky.svelte.js';
+	import { settings, loadSettings, saveSettings } from '$lib/settings.svelte.js';
+	import { setSound, wake } from '$lib/audio.js';
+	import { onMount } from 'svelte';
 
 	let { children } = $props();
 
@@ -39,6 +42,26 @@
 			setTimeout(() => (sky.flood = null), 120);
 		}
 	});
+
+	onMount(() => {
+		loadSettings();
+		setSound(settings.sound, settings.volume);
+		window.addEventListener('pointerdown', wake);
+		return () => window.removeEventListener('pointerdown', wake);
+	});
+
+	// performance mode and calm mode apply to everything at once
+	$effect(() => {
+		if (settings.perf === 'low') sky.lite = true;
+		else if (settings.perf === 'high') sky.lite = false;
+		document.documentElement.classList.toggle('lite', sky.lite || settings.calm);
+	});
+
+	function toggleSound() {
+		settings.sound = !settings.sound;
+		setSound(settings.sound, settings.volume);
+		saveSettings();
+	}
 
 	const isHome = $derived(page.url.pathname === '/');
 
@@ -87,6 +110,26 @@
 <ShipCursor />
 <div class="flood" class:on={!!sky.flood} style:--c={sky.flood ?? 'transparent'} aria-hidden="true"></div>
 
+<div class="tools">
+	<button type="button" onclick={toggleSound} aria-pressed={settings.sound} aria-label={settings.sound ? 'mute sound' : 'turn sound on'}>
+		<svg viewBox="0 0 24 24" aria-hidden="true">
+			<path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z" />
+			{#if settings.sound}
+				<path d="M15.5 9.5a3.8 3.8 0 0 1 0 5M18 7a7.4 7.4 0 0 1 0 10" />
+			{:else}
+				<path d="M16 9.5l5 5M21 9.5l-5 5" />
+			{/if}
+		</svg>
+	</button>
+	<a href="/settings" aria-label="settings" aria-current={page.url.pathname.startsWith('/settings') ? 'page' : undefined}>
+		<svg viewBox="0 0 24 24" aria-hidden="true">
+			<path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+			<circle cx="15" cy="7" r="2" />
+			<circle cx="9" cy="17" r="2" />
+		</svg>
+	</a>
+</div>
+
 <header class:hidden-home={isHome} inert={isHome}>
 	<a class="brand" href="/" aria-label="home">
 		<span class="mark-box"><BrandMark /></span>
@@ -120,6 +163,62 @@
 </div>
 
 <style>
+	/* sound and settings: always reachable, top right */
+	.tools {
+		position: fixed;
+		top: calc(env(safe-area-inset-top, 0px) + 1.45rem);
+		right: 1.25rem;
+		z-index: 50;
+		display: flex;
+		gap: 0.25rem;
+	}
+
+	.tools button,
+	.tools a {
+		display: grid;
+		place-items: center;
+		width: 2.25rem;
+		height: 2.25rem;
+		color: var(--ink-soft);
+		transition:
+			color 0.3s ease,
+			scale 0.3s cubic-bezier(0.3, 1.4, 0.5, 1);
+	}
+
+	.tools button:hover,
+	.tools a:hover,
+	.tools a[aria-current='page'] {
+		color: var(--ink-strong);
+		scale: 1.1;
+	}
+
+	.tools svg {
+		width: 1.2rem;
+		height: 1.2rem;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.4;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+
+	header {
+		padding-right: 6.75rem !important;
+	}
+
+	@media (max-width: 640px) {
+		.tools {
+			top: auto;
+			bottom: calc(env(safe-area-inset-bottom, 0px) + 0.6rem);
+			right: 50%;
+			translate: 50% 0;
+		}
+
+		header {
+			padding-right: var(--gutter-narrow) !important;
+		}
+	}
+
 	.flood {
 		position: fixed;
 		inset: 0;

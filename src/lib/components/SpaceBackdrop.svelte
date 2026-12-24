@@ -1,6 +1,8 @@
 <script>
 	import { onMount } from 'svelte';
 	import { sky } from '$lib/sky.svelte.js';
+	import { settings } from '$lib/settings.svelte.js';
+	import { sfx } from '$lib/audio.js';
 
 	// zoom: 0..1, how far the system has opened (the sky leans in a little as it does)
 	let { zoom = 0 } = $props();
@@ -311,7 +313,10 @@
 			if (ev.code !== 'Space' || ev.repeat || !sky.ship) return;
 			if (ev.target?.closest?.('input, textarea, select, button, [contenteditable]')) return;
 			ev.preventDefault();
-			if (warpT < 0) warpT = 0;
+			if (warpT < 0) {
+				warpT = 0;
+				sfx('warp');
+			}
 		};
 
 		// ---------- one shooting star every so often ----------
@@ -347,7 +352,7 @@
 			const RS = 24 * sky.bhScale; // event horizon radius
 
 			// nebula drifts the least
-			if (neb) {
+			if (neb && settings.nebula) {
 				const s = 1 + 0.05 * z + 0.18 * w;
 				ctx.save();
 				ctx.translate(mcx - ox * 4 + Math.max(-60, Math.min(60, sky.camX * 0.03)), mcy - oy * 4 + Math.max(-60, Math.min(60, sky.camY * 0.03)));
@@ -514,7 +519,8 @@
 				ringDots(2.2, 80, 0.55, false);
 			}
 
-			if (!reduced) cometFrame(dt);
+			const passing = settings.comets && !settings.calm;
+			if (!reduced && passing) cometFrame(dt);
 			if (!sky.lite) dustFrame(t, dt, ox, oy);
 
 			// shooting star
@@ -565,13 +571,14 @@
 			const tick = (now) => {
 				const frameGap = Math.min(0.25, (now - seen) / 1000);
 				seen = now;
-				if (!document.hidden && !sky.lite) {
+				if (!document.hidden && !sky.lite && settings.perf === 'auto') {
 					slow = frameGap > 0.028 ? slow + frameGap : Math.max(0, slow - frameGap);
 					if (slow > 2.5) sky.lite = true;
 				}
 				const cam = sky.camX + sky.camY + sky.zlevel * 1000;
 				const busy = warpT >= 0 || diveS > 0.01 || Math.abs(cam - prevCam) > 0.5;
-				if (!busy && now - last < (sky.lite ? 48 : 31)) {
+				// rest behind the full map; quieter pages without the ship redraw less often
+				if (sky.covered || (!busy && now - last < (sky.lite ? 48 : sky.ship ? 31 : 48))) {
 					id = requestAnimationFrame(tick);
 					return;
 				}
@@ -596,7 +603,7 @@
 					cxs += (tx * W - cxs) * (1 - Math.exp(-dt / 0.09));
 					cys += (ty * H - cys) * (1 - Math.exp(-dt / 0.09));
 					nextShot -= dt;
-					if (!shot && nextShot <= 0) spawnShot();
+					if (!shot && nextShot <= 0 && settings.comets && !settings.calm) spawnShot();
 					frame(clock, dt, w);
 				}
 				id = requestAnimationFrame(tick);
