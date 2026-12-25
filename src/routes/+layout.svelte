@@ -14,6 +14,7 @@
 	import MetaHead from '$lib/components/MetaHead.svelte';
 	import SpaceBackdrop from '$lib/components/SpaceBackdrop.svelte';
 	import ShipCursor from '$lib/components/ShipCursor.svelte';
+	import Intro from '$lib/components/Intro.svelte';
 	import { sky } from '$lib/sky.svelte.js';
 	import { settings, loadSettings, saveSettings } from '$lib/settings.svelte.js';
 	import { setSound, wake } from '$lib/audio.js';
@@ -108,6 +109,7 @@
 
 <div class="sky" aria-hidden="true"><SpaceBackdrop zoom={sky.zoom} /></div>
 <ShipCursor />
+<Intro />
 <div class="flood" class:on={!!sky.flood} style:--c={sky.flood ?? 'transparent'} aria-hidden="true"></div>
 
 <div class="tools">

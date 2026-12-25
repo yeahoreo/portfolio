@@ -1,9 +1,9 @@
 export const siteConfig = {
 	name: 'oreo',
 	tagline: 'hey, i build clean interfaces, client sites, and small web experiments.',
-	url: 'https://oreo-portfolio.syedsarimalisabri5.workers.dev',
+	url: 'https://yeahoreo.vercel.app',
 	emailParts: ['yeahhoreo', 'gmail.com'],
-	discordHandle: 'yeahoreo',
+	discordHandle: 'oreoified',
 	githubUrl: 'https://github.com/yeahoreo',
 	nav: [
 		{ label: 'about', href: '/about' },

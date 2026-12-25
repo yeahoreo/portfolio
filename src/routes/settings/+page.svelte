@@ -81,6 +81,10 @@
 				<i class="switch"></i>
 			</button>
 		{/each}
+		<button class="row" type="button" onclick={() => toggle('seenIntro')}>
+			<span class="text"><strong>welcome tour</strong><span>show the three tips again.</span></span>
+			<span class="act">{settings.seenIntro ? 'replay' : 'will show'}</span>
+		</button>
 		<button class="row" type="button" onclick={clearLog}>
 			<span class="text"><strong>reset discovery log</strong><span>forget everything you have found.</span></span>
 			<span class="act">{cleared ? 'cleared' : 'reset'}</span>
